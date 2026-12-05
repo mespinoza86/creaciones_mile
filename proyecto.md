@@ -1,35 +1,387 @@
-# Estado del proyecto
+# Creaciones Mile: memoria completa del proyecto
 
-## Resumen
+> Este documento existe para que quien lo lea otro día (persona o asistente) entienda a fondo qué se construyó, por qué, cómo funciona, qué falta y qué cuidados tener. Va junto con `conversacion.md`, que guarda la conversación completa en orden.
+> Última actualización: 2026-12-05.
 
-Catálogo web para Creaciones Mile (bisutería). El objetivo es que la administradora publique piezas desde el celular y que el público las vea y las pida por WhatsApp, sin pagos en línea.
+---
 
-## Decisiones confirmadas
+## 1. Estado actual (resumen)
 
-- Base de datos: **PostgreSQL en Neon**. Se eligió SQL en lugar de MongoDB porque el sistema va a llevar ventas, caja chica y reportes.
-- Fotos en **Cloudinary**. La base solo guarda los enlaces.
-- Hosting en **Render**, plan gratis.
-- Stack: Node + Express 5 + `pg`, con frontend sin framework. Es el mismo estilo de CircuitoDashboard.
+| Tema | Estado |
+|---|---|
+| Fase 1: catálogo público y panel para subir piezas | **Hecha y publicada** |
+| Fase 2: apartados desde la tienda con vencimiento automático | **Hecha y publicada** |
+| Avisos de apartados: bandeja en el panel, push al celular y correo | **Hecho y probado en local, sin commit ni publicar** (sección 12) |
+| Fase 3: ventas y caja chica | Pendiente (diseño en la sección 12) |
+| Fase 4: reportes y ganancia | Pendiente |
+| Sitio en producción | https://creaciones-mile.onrender.com (panel en `/admin`) |
+| Repositorio | https://github.com/mespinoza86/creaciones_mile (rama `main`) |
+| Último commit publicado | `0f2d712` Fase 2: apartados desde la tienda con vencimiento automático |
 
-## Fases
+Lo próximo: que el usuario cree la cuenta de Resend y cargue en Render las variables de avisos (sección 13), subir los avisos cuando lo pida, y después la Fase 3.
 
-1. **Catálogo y panel para subir piezas** (hecha, 2026-12-04)
-   - Tienda pública con filtros por categoría, detalle con carrusel, botón de WhatsApp con mensaje prellenado, enlace para compartir cada pieza y vista adaptada a celular.
-   - Panel `/admin`: ingreso con sesión de 30 días; subir fotos (se reducen en el celular, máximo 10 por pieza, se reordenan y la primera es la portada); nombre, precio, categoría y descripción; marcar como vendida, apartada, liberada u oculta, con botón para deshacer; copiar enlace; eliminar.
-   - Pruebas: `npm test` (4) y `npm run test:integration` (2, flujo completo). Además se probó en navegador con Playwright y Edge, simulando un iPhone y una computadora.
-2. **Apartados desde la web** (hecha, 2026-12-04; migración `002-apartados.sql`)
-   - Tienda: botón "Apartar esta pieza" con nombre, teléfono y comentario. La confirmación muestra la fecha de vencimiento y un botón para avisar por WhatsApp. El navegador recuerda los datos del cliente.
-   - Panel: en "Apartadas" se ven el nombre, el teléfono, la nota, el tiempo restante (en rojo si faltan menos de 6 h) y la etiqueta "Desde la página". Botones: Escribirle (WhatsApp al cliente), +1 día, Vendida, Liberar. Desde "Disponibles" se puede apartar a mano con un plazo elegido. El panel se recarga al volver a la app.
-   - Seguridad: si dos clientes apartan a la vez, solo uno lo logra. La tienda no expone los datos del cliente. Hay un límite de 8 apartados por hora por IP.
-   - Pruebas: 5 unitarias y 3 de integración. El flujo cliente → panel se probó en navegador.
-3. **Ventas y caja chica** (pendiente): al marcar una pieza como vendida se registran el precio final, el método de pago y el cliente. La caja tiene entradas, salidas y arqueo.
-4. **Reportes y ganancia** (pendiente): ventas por mes y por categoría, costo de materiales, exportar a Excel.
+---
 
-## Pendientes de configuración
+## 2. Contexto y requisitos del usuario
 
-- WhatsApp `50684511505` confirmado por el usuario (2026-12-04).
-- Instagram: todavía no hay cuenta. Cuando exista, se agrega `INSTAGRAM_URL` en el panel de Render.
-- Publicado el 2026-12-04 en https://creaciones-mile.onrender.com, con Neon (us-west-2) y Cloudinary verificados. Repositorio: https://github.com/mespinoza86/creaciones_mile. El servicio se creó como Web Service manual, no como Blueprint, así que las variables están en el panel de Render.
-- Las claves locales de producción están en `.env.neon`, que no se sube a Git. `.env` es solo para la base local.
-- Pendiente: configurar el ping de UptimeRobot a `/api/salud`.
-- Pendiente: crear la cuenta de la mamá con `npm run admin:neon` y borrar las piezas de prueba "Collar 1" y "Collar 2".
+- El usuario (Marco) arma este sitio para su mamá, que hace bisutería a mano: collares, pulseras, aretes y juegos. Ella publica fotos en Facebook e Instagram con el rótulo "Creaciones Mile 84511505".
+- Página de Facebook: https://www.facebook.com/profile.php?id=61597121400428
+- WhatsApp: **+506 8451 1505** (Costa Rica, confirmado por el usuario). Instagram: **todavía no existe**.
+- Requisitos confirmados por el usuario:
+  1. Que sea **fácil para la mamá** subir fotos y publicar, sobre todo desde el celular.
+  2. **No vender ni cobrar en la página.** La gente ve las piezas y las puede **apartar**; el pago y la entrega se coordinan por WhatsApp.
+  3. Alojamiento en **Render**, como otros proyectos del usuario, con **costo $0**.
+  4. Para la administradora: **registro de ventas, a qué precio, cuánto debe haber en caja chica**, etc. Esto decidió el uso de SQL.
+  5. Le preocupaba que fuera fácil subir fotos y "borrar las vendidas". Se resolvió con estados (vendida, oculta) y botones grandes, no con borrado.
+- El usuario pidió saltar directo a la Fase 2 sin esperar a que la mamá probara la Fase 1.
+
+---
+
+## 3. Decisiones tomadas y su razón
+
+| Decisión | Razón |
+|---|---|
+| **PostgreSQL en Neon** (no MongoDB) | Al principio se sugirió Mongo, pero el usuario pidió ventas, caja chica y reportes. SQL resuelve mejor sumas, agrupaciones y transacciones. Neon gratis: 0.5 GB y ~100 horas de cómputo al mes; se duerme sin uso. |
+| **Fotos en Cloudinary**, nunca en la base | Las imágenes llenarían el espacio gratis. La base guarda solo `url` y `public_id`. Cloudinary gratis: 25 créditos al mes. |
+| **Render, plan gratis, Web Service** | Lo usa el usuario. El servicio se duerme a los 15 minutos sin visitas; se evita con un ping externo a `/api/salud`, que no consulta la base y por eso no gasta horas de Neon. |
+| **No usar el Postgres de Render** | El gratuito se borra a los 30 días. |
+| **Node 24 + Express 5 + `pg` + JavaScript sin framework** | Es el estilo del otro proyecto del usuario, `CircuitoDashboard`, que le resulta familiar. Un solo servicio sirve el API y las páginas. |
+| **Migraciones SQL numeradas** en `db/`, aplicadas al arrancar | Mismo patrón que CircuitoDashboard. Nunca se edita una migración ya aplicada; los cambios van en una migración nueva. |
+| **Reducir las fotos en el celular** (máx. 1600 px, JPEG 0.85) antes de subirlas | Menos datos móviles y subida más rápida. Además convierte HEIC de iPhone a JPEG. |
+| **Cloudinary entrega tamaños optimizados** (`f_auto,q_auto,c_limit,w_N`) | La grilla pide 600 px, el detalle 1200 px y la lista del panel 200 px. |
+| **"Vendida" en lugar de borrar** | Se puede deshacer, deja historial y prepara la Fase 3. Borrar existe, pero pide confirmación y lo desaconseja. |
+| **Sesión de 30 días** para el panel | Que la mamá no tenga que escribir la contraseña cada vez. |
+| **Vencimiento de apartados "perezoso"** | El plan gratis no tiene tareas programadas: cada consulta a la tienda o al panel libera primero los vencidos. |
+| **Región Oregon en Render** | El proyecto de Neon quedó en `us-west-2` (Oregon); el servidor se puso en la misma región para reducir la latencia. |
+| **Correo por la API HTTPS de Resend**, no SMTP | Render gratis bloquea los puertos SMTP (25, 465 y 587) desde 2025, así que Gmail con contraseña de aplicación no sirve ahí. Resend es gratis (100 correos al día, 3000 al mes) y no necesita librería: un `fetch`. Sin dominio propio solo entrega al correo dueño de la cuenta de Resend. |
+| **Web Push con `web-push` y claves VAPID** | Es lo que permite avisar con el panel cerrado. En iPhone exige iOS 16.4 o superior y el panel agregado a la pantalla de inicio; por eso se agregaron el manifiesto y los íconos PNG. |
+| **Una sola bandeja compartida** (`leida_en` global) | Es una tienda familiar: si cualquiera de las cuentas abre los avisos, quedan vistos para todos. |
+| **Avisos solo para apartados desde la tienda** | Los del panel los hace la misma administradora. Los vencimientos dejan aviso solo en la bandeja, sin push ni correo. |
+| **`sslmode=verify-full`** en la URL de Neon | Elimina el aviso de `pg` sobre el cambio de semántica de `sslmode=require` y mantiene la verificación completa. |
+
+---
+
+## 4. Servicios, cuentas y dónde está cada cosa
+
+> **No hay contraseñas ni claves en este documento.** Los secretos viven solo en archivos locales ignorados por Git y en el panel de Render.
+
+| Servicio | Uso | Detalle |
+|---|---|---|
+| Render | Servidor y páginas | Web Service **creado a mano** (no Blueprint), plan Free, región Oregon, rama `main`, despliegue automático con cada `git push`. |
+| Neon | PostgreSQL 18 | Proyecto en `us-west-2`, base `neondb`, conexión con pooler (`-pooler` en el host). |
+| Cloudinary | Fotos | Carpeta `creaciones-mile/`. Subida firmada desde el servidor (sin SDK). |
+| GitHub | Código | `mespinoza86/creaciones_mile`. |
+| UptimeRobot | Ping anti-sueño | **Pendiente de configurar** (sección 13). |
+| Resend | Correo de avisos | **Pendiente: el usuario debe crear la cuenta** y la `RESEND_API_KEY`. |
+
+### Archivos de configuración local (ignorados por Git)
+
+| Archivo | Contenido | Para qué |
+|---|---|---|
+| `.env` | Base **local** (`127.0.0.1:55433/creaciones_mile`), `CLOUDINARY_URL` vacío, claves VAPID **locales** | Desarrollo y pruebas. Las fotos van a `.local/uploads`. |
+| `.env.neon` | `DATABASE_URL` de **Neon** (con `sslmode=verify-full`), `CLOUDINARY_URL` real y claves VAPID de **producción** (generadas el 2026-12-05) | Tareas contra producción desde la compu: `npm run admin:neon` y `npm run db:migrate:neon`. |
+| `.env.example` | Plantilla sin secretos | Se versiona. |
+
+**Importante:** no poner la URL de Neon en `.env`, porque las pruebas de integración crearían la base `creaciones_mile_test` en Neon y escribirían ahí. Ya pasó una vez y se corrigió (sección 11).
+
+### Variables de entorno en Render (cargadas a mano en el panel)
+
+`NODE_VERSION=24`, `NODE_ENV=production`, `HOST=0.0.0.0`, `COOKIE_SECURE=true`, `TRUST_PROXY=true`, `MONEDA=CRC`, `WHATSAPP=50684511505`, `FACEBOOK_URL=…`, `DATABASE_URL` (secreta), `CLOUDINARY_URL` (secreta).
+Opcionales: `INSTAGRAM_URL` (cuando exista), `APARTADO_HORAS` (por defecto 48) y `CODIGO_PAIS` (por defecto 506).
+Avisos (**todavía no cargadas en Render**): `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (se copian de `.env.neon`), `RESEND_API_KEY` y, si hace falta, `AVISO_CORREOS` (por defecto, el correo de todas las cuentas del panel), `CORREO_REMITENTE`, `ZONA_HORARIA` (por defecto `America/Costa_Rica`) y `SITIO_URL` (por defecto se toma de la petición).
+Health Check Path recomendado: `/api/salud`.
+`render.yaml` existe y describe lo mismo como Blueprint, pero **el servicio real no se creó desde él**. Si se cambian variables, hay que hacerlo en el panel.
+
+### Cuentas de administración
+
+- **Producción (Neon):** una cuenta con el correo del usuario, creada por él con `npm run admin:neon`. Falta decidir si la mamá tendrá una cuenta propia.
+- **Local:** `mile@prueba.com` / `prueba1234`, solo para la base de la compu.
+- Crear una cuenta o cambiar su contraseña: `npm run admin:neon -- --email X --nombre "Y"`, o `npm run admin` para la base local. La contraseña se pide en la terminal; mínimo 8 caracteres. Si el correo ya existe, le cambia la contraseña y cierra sus sesiones.
+
+---
+
+## 5. Estructura del código
+
+```
+creaciones_mile/
+├─ server/
+│  ├─ index.js        Arranque: aplica migraciones y escucha en HOST:PORT
+│  ├─ app.js          Rutas Express (públicas y del panel), CSP, errores
+│  ├─ auth.js         Ingreso, sesiones (cookie mile_sesion, 30 días), CSRF, scrypt
+│  ├─ db.js           Pool pg, transaction(), migrate() con advisory lock
+│  ├─ domain.js       Validaciones: texto, email, precio, teléfono, horas, piezaInput, apartadoInput
+│  ├─ images.js       Cloudinary (subida/borrado firmados) o carpeta local en desarrollo
+│  ├─ apartados.js    Lógica de apartados: apartar, liberar vencidos (con aviso), sincronizar con estado
+│  └─ avisos.js       Texto de los avisos, envío por push (web-push) y por correo (Resend), sin lanzar errores
+├─ db/
+│  ├─ 001-inicial.sql     usuarios, sesiones, piezas, fotos
+│  ├─ 002-apartados.sql   apartados (+ migra piezas que ya estaban "apartada")
+│  └─ 003-notificaciones.sql   notificaciones y suscripciones_push
+├─ public/
+│  ├─ index.html, catalogo.js   Tienda pública
+│  ├─ admin.html, admin.js      Panel de administración
+│  ├─ avisos.js                 Campana, bandeja, activar push en el celular, aviso de prueba
+│  ├─ sw.js                     Service worker (alcance /admin): muestra los push y abre la pieza al tocarlos
+│  ├─ admin.webmanifest         Para instalar el panel en la pantalla de inicio (necesario para push en iPhone)
+│  ├─ icono-192.png, icono-512.png, apple-touch-icon.png   Íconos generados desde favicon.svg
+│  ├─ comun.js                  Utilidades: el() sin innerHTML, foto(), dinero(), api(), aviso()
+│  ├─ styles.css                Estilos de ambas páginas
+│  └─ favicon.svg
+├─ scripts/
+│  ├─ local-postgres.js   Crea, arranca y detiene un PostgreSQL propio en .local/ (puerto 55433)
+│  ├─ migrate.js          Aplica migraciones
+│  ├─ crear-admin.js      Crea una cuenta o le cambia la contraseña
+│  └─ claves-push.js      Genera las claves VAPID y las escribe en un .env sin mostrar la privada
+├─ tests/
+│  ├─ domain.test.js      Validaciones (6 pruebas)
+│  └─ api.test.js         API completa contra creaciones_mile_test (4 pruebas; los avisos usan canales falsos)
+├─ render.yaml, package.json, .env.example, .gitignore
+├─ README.md            Guía técnica breve (instalación, despliegue, estados)
+├─ proyecto.md          Este documento
+├─ conversacion.md      Conversación completa
+└─ CLAUDE.md            Instrucciones de continuidad para el asistente
+```
+
+Convenciones del código:
+- La interfaz está en **español** y los mensajes de error se escriben para la mamá.
+- **Nunca `innerHTML`**: todo se construye con `el()`, que inserta el texto como texto.
+- El servidor valida todo en `domain.js`; los errores de usuario son `AppError(mensaje, status)`.
+- Los precios son **enteros en colones**. Se aceptan "15000", "15 000" y "15.000".
+
+---
+
+## 6. Modelo de datos
+
+**usuarios**: `id uuid`, `nombre`, `email` (único), `password_hash` (`scrypt:salt:hash`), `creado_en`.
+
+**sesiones**: `token_hash` (sha256 del token de la cookie), `usuario_id`, `csrf`, `expira_en` (30 días).
+
+**piezas**: `id` (identity, se muestra como código `#001`), `nombre` (1–120), `descripcion`, `precio` (entero > 0), `categoria` (`collar|pulsera|aretes|juego|otro`, validada en código), `estado` (`disponible|apartada|vendida|oculta`), `creada_en`, `actualizada_en`, `vendida_en` (se llena al marcarla vendida y vuelve a NULL si se deshace).
+
+**fotos**: `pieza_id` (cascade), `url`, `public_id` (único), `orden` (0 = portada; único por pieza). Al editar, se borran y reinsertan en el nuevo orden; las que se quitaron se borran de Cloudinary después del commit.
+
+**apartados**: `pieza_id` (cascade), `nombre`, `telefono` (solo dígitos, 8–15), `nota`, `origen` (`web|panel`), `estado` (`activo|completado|cancelado|vencido`), `creado_en`, `vence_en`, `cerrado_en`.
+- Índice único parcial: **un solo apartado `activo` por pieza**.
+- `completado` = se vendió; `cancelado` = se liberó u ocultó; `vencido` = se cumplió el plazo.
+
+**notificaciones**: `tipo` (`apartado|vencido|prueba`), `titulo`, `cuerpo` (texto ya armado, con saltos de línea), `pieza_id` y `apartado_id` (SET NULL al borrar), `creada_en`, `leida_en`. La de un apartado web se inserta **en la misma transacción** que el apartado. Las leídas de más de 90 días se borran al marcar como leídas.
+
+**suscripciones_push**: `usuario_id`, `endpoint` (único), `p256dh`, `auth`, `creada_en`, `usada_en`. Si el servicio de push responde 404 o 410, la suscripción se borra sola.
+
+**schema_migrations**: control de migraciones aplicadas.
+
+---
+
+## 7. API
+
+### Pública
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/salud` | `{ok:true}` **sin tocar la base** (para el ping) |
+| `GET /api/config` | WhatsApp, Facebook, Instagram, moneda, categorías, `apartadoHoras`, `codigoPais` |
+| `GET /api/piezas` | Libera los vencidos y lista las piezas `disponible` y `apartada` (sin datos de clientes) |
+| `GET /api/piezas/:id` | Una pieza (incluye las vendidas, para enlaces viejos; 404 si está oculta) |
+| `POST /api/piezas/:id/apartar` | `{nombre, telefono, nota}` → 201 `{pieza, vence_en}`. 409 si ya está apartada o vendida, 404 si está oculta. **Límite: 8 por hora por IP.** |
+
+### Sesión
+`GET /api/auth/estado`, `POST /api/auth/ingresar` (límite de 20 intentos cada 15 minutos), `POST /api/auth/salir`.
+
+### Panel (requiere sesión; los POST, PUT, PATCH y DELETE requieren el encabezado `x-csrf-token`)
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/admin/piezas` | Todas las piezas con sus fotos y su `apartado` activo (o `null`) |
+| `POST /api/admin/fotos` | Cuerpo binario (JPG, PNG o WEBP, máx. 12 MB, validado por *magic bytes*) → `{url, public_id}` |
+| `POST /api/admin/fotos/descartar` | `{public_ids}` borra fotos subidas que no se usan en ninguna pieza |
+| `POST /api/admin/piezas` | Crear (`nombre, precio, categoria, descripcion, fotos[1..10]`) |
+| `PUT /api/admin/piezas/:id` | Editar (reemplaza la lista y el orden de fotos; borra las quitadas) |
+| `PATCH /api/admin/piezas/:id/estado` | `{estado}` y sincroniza el apartado (ver sección 8) |
+| `DELETE /api/admin/piezas/:id` | Borra la pieza y sus fotos de Cloudinary |
+| `POST /api/admin/piezas/:id/apartar` | Apartado manual `{nombre?, telefono?, nota?, horas}` (1 a 720 horas) |
+| `POST /api/admin/apartados/:id/extender` | `{horas}` (por defecto 24): suma al mayor entre el vencimiento actual y ahora |
+| `GET /api/admin/notificaciones` | Libera vencidos y devuelve `{noLeidas, lista[40], push, correo, clavePublica}`; cada aviso trae la foto de portada |
+| `POST /api/admin/notificaciones/leidas` | `{hasta}`: marca como leídas las de id ≤ hasta (así no se marca una que llegó después) |
+| `POST /api/admin/push` | Guarda la suscripción del navegador (`PushSubscription.toJSON()`, validada en `domain.js`); repetir no duplica |
+| `POST /api/admin/push/quitar` | `{endpoint}` |
+| `POST /api/admin/avisos/probar` | Crea un aviso de prueba y lo envía; responde `{push, correo, fallos}` con cuántos llegaron |
+
+Seguridad: Helmet con CSP (imágenes solo de `self`, `data:`, `blob:` y `res.cloudinary.com`); cookie `httpOnly`, `SameSite=Lax` y `Secure` en producción; `trust proxy` en Render.
+
+---
+
+## 8. Flujos importantes
+
+### Subir una pieza (panel)
+1. "+ Nueva pieza" → "Agregar fotos" abre la cámara o la galería; se pueden elegir varias (hasta 10).
+2. Cada foto se reduce en el navegador, se sube **una por una** y muestra "Subiendo…". "Publicar" queda bloqueado mientras se sube.
+3. Las fotos se reordenan con ← →; la primera es la **portada**. ✕ quita la foto, y si era nueva se borra de Cloudinary.
+4. Nombre, precio, categoría y descripción opcional. Si falta algo, se indica exactamente qué falta.
+5. Cancelar, o cerrar con cambios, pide confirmación y descarta las fotos nuevas no guardadas.
+
+### Estados desde el panel
+- **Disponibles:** Vendida ✓ · Apartar · Editar · Copiar enlace. "Ocultar" está dentro de Editar.
+- **Apartadas:** datos del cliente y tiempo restante, más Vendida ✓ · Escribirle (WhatsApp al cliente) · +1 día · Liberar · Editar.
+- **Vendidas:** Volver a disponible · Editar.
+- **Ocultas:** Mostrar en la tienda · Editar.
+- Cada cambio de estado muestra un aviso con **Deshacer**.
+
+### Sincronización de apartados al cambiar el estado (`sincronizarApartado`)
+- De `apartada` a `vendida`: el apartado pasa a `completado`.
+- De `apartada` a `disponible` u `oculta`: el apartado pasa a `cancelado`.
+- De cualquier estado a `apartada` (por ejemplo, "Deshacer"): si hay un apartado cerrado en los **últimos 15 minutos**, se **reactiva el mismo**, con los datos del cliente. Si no, se crea uno vacío de origen `panel`.
+
+### Apartar desde la tienda
+1. El cliente toca "Apartar esta pieza" y deja nombre, teléfono y comentario opcional. El navegador recuerda nombre y teléfono en `localStorage` (`mile_cliente`).
+2. Servidor: libera los vencidos y luego ejecuta `UPDATE piezas SET estado='apartada' WHERE id=$1 AND estado='disponible'` en una transacción con el INSERT del apartado. **Si dos personas lo hacen a la vez, solo una gana** (está probado).
+3. Confirmación: "¡Listo, Ana! … hasta el domingo, 6 de diciembre, 8:42 p. m." y el botón **Avisar por WhatsApp** con el mensaje armado: nombre, código, pieza, precio, nota y enlace.
+4. Si otro cliente ya la apartó, se muestra el error y la pieza se refresca como "apartada".
+
+### Vencimiento
+`liberarVencidos()` es un solo `UPDATE … WITH` que pasa los apartados vencidos a `vencido` y sus piezas a `disponible`. Corre en `GET /api/piezas`, `GET /api/piezas/:id`, al apartar y en `GET /api/admin/piezas`.
+
+### Avisos de apartados (2026-12-05)
+1. El cliente aparta desde la tienda. En la misma transacción se crea la notificación, con nombre, teléfono, precio, código, vencimiento en hora de Costa Rica y nota.
+2. Después del commit, `avisos.enSegundoPlano()` manda el push a todas las suscripciones y el correo a `AVISO_CORREOS` (o a todas las cuentas). El cliente no espera, y los errores solo se registran.
+3. **Panel:** campana con globo rojo y franja verde ("Nuevo apartado: X · Ver", o "Tiene N avisos nuevos"). Al abrir la campana, los avisos se marcan como leídos pero siguen resaltados hasta cerrarla. Tocar un aviso lleva a la pestaña donde está la pieza y la resalta.
+4. El panel revisa los avisos cada 90 segundos mientras está a la vista, y también al volver a la app. Si hay push, el service worker le avisa al panel abierto y se actualiza al instante.
+5. Al tocar la notificación del celular se abre `/admin?ver=ID`, o se enfoca el panel si ya estaba abierto.
+6. **Activar en el celular:** campana → "Activar avisos en este celular", que pide permiso, registra `/sw.js` con alcance `/admin` y se suscribe. En un iPhone que no tiene el panel en la pantalla de inicio, muestra los pasos para agregarlo. Si el permiso está bloqueado, explica cómo desbloquearlo. Al entrar al panel, la suscripción se vuelve a registrar sola.
+
+### Mensajes de WhatsApp
+- Del cliente a la mamá: `https://wa.me/50684511505?text=…`
+- De la mamá al cliente: si el teléfono tiene 8 dígitos, se le antepone `CODIGO_PAIS` (506).
+
+### Enlaces para compartir
+Cada pieza tiene `/?pieza=ID`. Abre el detalle directo, y el botón "atrás" del celular cierra el detalle sin salir de la página. Una pieza vendida muestra "ya se vendió, podemos hacerte una parecida"; una oculta da 404.
+
+---
+
+## 9. Desarrollo local
+
+Requisitos: Node 22 o superior (hay 24.18) y PostgreSQL 18 instalado en `C:/Program Files/PostgreSQL/18/bin`. Solo se usan sus programas: el proyecto crea su propio clúster.
+
+```bash
+npm install
+npm run setup:local      # crea .local/postgres (puerto 55433), la base creaciones_mile y .env
+npm run db:start | db:stop
+npm run dev              # http://127.0.0.1:3000 y /admin (con --watch)
+npm run admin -- --email x@y.com --nombre "Nombre"     # cuenta local
+npm test                 # validaciones (5)
+npm run test:integration # API contra creaciones_mile_test, que se recrea en cada corrida (3)
+npm run admin:neon -- --email … --nombre "…"           # cuenta en PRODUCCIÓN (usa .env.neon)
+npm run db:migrate:neon  # migraciones en PRODUCCIÓN (también se aplican solas al desplegar)
+npm run push:claves -- .env.neon   # claves VAPID (solo si el archivo no las tiene; no las cambia)
+```
+
+**Pruebas en navegador:** se hicieron con el Playwright instalado en `../CircuitoDashboard/node_modules/playwright`, usando `chromium.launch({ channel: 'msedge' })`, porque los navegadores descargados de Playwright no coinciden con su versión. Los scripts de prueba quedaron en el scratchpad de la sesión, que no es permanente. Si se necesitan otra vez, hay que reescribirlos con el mismo enfoque: emulación de iPhone 13, ingreso, crear piezas con `setInputFiles`, apartar desde otro contexto y capturas.
+
+Hay fotos de prueba sueltas en `.local/uploads/`. El asistente no pudo borrarlas porque un control de seguridad bloqueó el `rm`. Son inofensivas y el usuario puede borrar esa carpeta.
+
+---
+
+## 10. Despliegue
+
+1. `git push` a `main` → Render compila (`npm ci --omit=dev`) y arranca (`npm start`). Tarda unos 2 a 4 minutos.
+2. Al arrancar, `migrate()` aplica las migraciones nuevas en Neon, con un advisory lock para que no corran dos a la vez.
+3. Verificación: `GET /api/config` debe reflejar los campos nuevos.
+
+En producción ya están aplicadas `001-inicial.sql` y `002-apartados.sql`. `003-notificaciones.sql` se aplicará sola al subir los avisos.
+
+Antes de cada commit se buscan claves con `git grep --cached -nE "neon\.tech|cloudinary://[0-9]|npg_"` y el resultado debe estar vacío.
+
+---
+
+## 11. Problemas que aparecieron y cómo se resolvieron
+
+| Problema | Causa | Resolución |
+|---|---|---|
+| Las fotos de prueba salían en blanco | El generador de imágenes del script de prueba (`setContent` con script en línea) fallaba | Se dibujó con `page.evaluate`; la app no tenía el problema |
+| `python` no existe en la máquina | Windows sin Python | Se usaron Node o las herramientas de edición |
+| `rm .local/uploads/*` bloqueado | Control de seguridad del asistente | No se borró; queda para el usuario |
+| Playwright no encontraba su navegador | Versión distinta a los navegadores descargados | `channel: 'msedge'` |
+| El usuario pegó la URL de Neon en `.env` y Cloudinary como `CLOUDINARY_URL=CLOUDINARY_URL=…` | Confusión entre `.env` y `.env.neon` | Un script movió Neon a `.env.neon` y quitó el prefijo duplicado **sin imprimir secretos**. La contraseña de la base local se había perdido: se restableció agregando temporalmente `trust` para `mile_owner` en `.local/postgres/pg_hba.conf`, con `ALTER ROLE mile_app PASSWORD`, y se restauró el archivo |
+| Aviso de SSL de `pg` | `sslmode=require` cambiará de significado en pg v9 | Se cambió a `sslmode=verify-full` en `.env.neon`; en Render se copió desde ahí |
+| "Contraseña incorrecta" al probar en local | La cuenta del usuario se creó en Neon, y `npm run dev` usa la base local | Se explicó que son dos bases; en local se usa `mile@prueba.com` o se crea otra cuenta con `npm run admin` |
+| El usuario creó un Web Service en vez de un Blueprint | — | Se le pasó la configuración manual completa (sección 4) |
+| Prueba de integración de apartados fallaba | Las dos llamadas simultáneas del "cliente anónimo" se pisaban las variables globales de sesión de la prueba | Opción `anonimo` en el helper `api()` de la prueba |
+| Las tarjetas del catálogo salían de distinto alto | La imagen empujaba el marco `aspect-ratio` | `.marco img { position:absolute; inset:0 }` |
+| `pushManager.subscribe` fallaba en las pruebas con Playwright | El modo sin ventana (headless) de Edge no tiene servicio de push | `launchPersistentContext` con `headless:false` y la ventana fuera de la pantalla; así se suscribe a WNS (Windows) y se probó un push real de punta a punta |
+| El aviso flotante mostraba "undefined" a la derecha | `replaceChildren(texto, undefined)` escribe "undefined" cuando no hay botón de acción. Pasaba desde la Fase 1 | Se filtran los vacíos en `aviso()` de `comun.js` |
+| El encabezado del panel se partía en celulares de 360 px | Se agregó la campana | Textos sin cortar y botones más compactos por debajo de 380 px |
+| El aviso flotante salía angosto y tapaba "+ Nueva pieza" | Ancho por contenido con `translate -50%` | `width: fit-content` centrado y `bottom: 92px` cuando el panel está visible |
+
+---
+
+## 12. Fases
+
+### Fase 1 (hecha, publicada el 2026-12-04, commit `8cbb176`)
+Tienda pública (grilla de 2, 3 o 4 columnas, filtros por categoría, detalle con carrusel, WhatsApp, compartir, enlace por pieza) y panel (ingreso, subir y editar con fotos, estados con Deshacer, copiar enlace, eliminar).
+
+### Fase 2 (hecha, publicada el 2026-12-04, commit `0f2d712`)
+Apartados desde la tienda y desde el panel, vencimiento automático, extender, escribirle al cliente, protección contra apartados simultáneos y límite por IP.
+
+### Avisos de apartados (hecho el 2026-12-05; sin commit ni publicar)
+El usuario pidió los tres canales: correo, notificación push y avisos dentro de la app. Detalle en las secciones 3, 6, 7 y 8.
+
+Probado:
+- Pruebas automáticas (6 de validación y 4 de integración), con canales falsos.
+- En Edge con un push **real** por WNS: suscribirse, recibir el aviso con el panel abierto, actualización sin recargar e ir a la pieza.
+- La bandeja en 390 y 360 px.
+
+Falta probar:
+- El correo con una clave real de Resend.
+- El push en un iPhone y un Android de verdad.
+
+### Fase 3: ventas y caja chica (pendiente)
+Diseño acordado con el usuario:
+- Al tocar **Vendida ✓**, abrir un diálogo con **precio final** (prellenado con el precio de lista), **método de pago** (`efectivo | sinpe | transferencia | otro`) y **cliente** (prellenado si venía de un apartado).
+- Tabla `ventas`: `pieza_id`, `apartado_id?`, `precio_final`, `metodo_pago`, `cliente_nombre`, `cliente_telefono`, `fecha`, `nota`, `anulada_en?`. "Deshacer" o "Volver a disponible" debe **anular** la venta, no borrarla.
+- Tabla `movimientos_caja`: `tipo` (`entrada|salida`), `monto`, `motivo`, `fecha`, `venta_id?`, `cuenta` (`caja|banco`). Las ventas en efectivo generan una entrada en `caja` y las de SINPE o transferencia, una en `banco`. La venta, el movimiento y el cambio de estado van en **una sola transacción**.
+- **Saldo**: "Debe haber ₡X en caja". Botones **+ Entrada** y **− Salida** con motivo (materiales, envío, retiro…).
+- **Arqueo**: la mamá escribe cuánto contó; se guarda y se muestra la diferencia. Tabla `arqueos`: `fecha`, `esperado`, `contado`, `diferencia`, `nota`.
+- **Historial de ventas** con filtro por fechas.
+- Ojo con las piezas que ya están `vendida` antes de la Fase 3: no tendrán registro de venta. Conviene que la migración no invente ventas y que el historial empiece desde la fecha de la migración, o que la mamá pueda completar el precio de esas piezas después.
+
+### Fase 4: reportes y ganancia (pendiente)
+Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** por pieza (campo nuevo en `piezas`) para la ganancia real, y exportar a Excel o CSV.
+
+---
+
+## 13. Pendientes operativos (los hace el usuario)
+
+- [ ] **Avisos, para publicarlos:** crear una cuenta en resend.com con el correo que recibirá los avisos y crear una API key. En Render, agregar `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (copiadas de `.env.neon`), `RESEND_API_KEY` y, si hace falta, `AVISO_CORREOS`. Después, en cada celular: campana → "Activar avisos en este celular" (en iPhone, antes agregar el panel a inicio desde Safari) y "Enviar aviso de prueba".
+- [ ] **UptimeRobot**: monitor HTTP(s) a `https://creaciones-mile.onrender.com/api/salud` cada 5 minutos.
+- [ ] Borrar las piezas de prueba "Collar 1" y "Collar 2" y los apartados de prueba en producción.
+- [ ] Decidir si la mamá tendrá una cuenta propia (`npm run admin:neon`).
+- [ ] Agregar el panel a la pantalla de inicio del celular de la mamá.
+- [ ] Poner el enlace de la tienda en la bio de Facebook (y de Instagram cuando exista).
+- [ ] Cuando exista Instagram: variable `INSTAGRAM_URL` en Render.
+- [ ] (Opcional) Dominio propio; respaldos semanales de Neon cuando haya ventas registradas.
+- [ ] (Opcional) Borrar `.local/uploads/`, que tiene fotos de prueba.
+
+---
+
+## 14. Bitácora (2026-12-04)
+
+1. El usuario mostró un collage de collares y su página de Facebook y pidió una propuesta. Se propuso Mongo o Neon, Cloudinary y Render; apartados por WhatsApp; panel sencillo.
+2. El usuario preguntó por la facilidad para la mamá. Se explicó: 3 pasos para subir y 1 toque para marcar vendida.
+3. El usuario preguntó Mongo o SQL. Primero se recomendó Mongo.
+4. El usuario pidió ventas, precios y caja chica. **Se cambió a PostgreSQL en Neon.**
+5. "Empecemos". Se revisó CircuitoDashboard para copiar su estilo. Se hizo la Fase 1 con pruebas (unitarias, integración y navegador) y ajustes de usabilidad.
+6. El usuario confirmó el WhatsApp y dijo que no tiene Instagram y que Neon estaba lista. Se creó `.env.neon`.
+7. Se configuró Cloudinary. Se corrigieron los archivos de configuración, se restableció la base local, se migró Neon (5 tablas) y se probó subir y borrar en Cloudinary. Se ajustaron `verify-full` y la región Oregon.
+8. El usuario no podía entrar en local: se aclaró que son dos bases distintas.
+9. El usuario creó el repositorio en GitHub. Se hizo el commit `8cbb176` sin secretos y se subió.
+10. El usuario creó un Web Service (no Blueprint). Se le pasó la configuración manual. El sitio se publicó y se verificó: fotos de Cloudinary optimizadas, CSP y HSTS presentes, panel protegido.
+11. Arreglo de las tarjetas del mismo alto.
+12. "Directo a la Fase 2". Se hicieron apartados con migración `002`, pruebas y verificación en navegador. Commit `0f2d712`, subido y verificado en Render y Neon.
+13. El usuario pidió guardar toda la memoria: este archivo, `conversacion.md` y `CLAUDE.md`.
+
+### 2026-12-05
+14. Nueva sesión. Se leyeron los tres documentos y se resumió el estado.
+15. El usuario pidió los avisos de apartados por correo, por notificación push y dentro de la app.
+    - Se hicieron la migración `003`, `server/avisos.js`, las rutas, la bandeja con campana y franja, el service worker, el manifiesto y los íconos, y `npm run push:claves`.
+    - Se generaron claves VAPID en `.env` y `.env.neon`.
+    - Se corrigieron el "undefined" del aviso flotante y el encabezado en 360 px.
+    - Pruebas y navegador en verde.
+    - **Sin commit**: falta cargar las variables en Render y que el usuario pida subirlo.
+    - Ojo: `conversacion.md` tiene URLs de ejemplo con `neon.tech` y `cloudinary://123…` (de relleno, no son secretos). Si se sube, la búsqueda de secretos va a mostrar esas líneas.

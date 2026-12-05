@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { precio, piezaInput, estado, apartadoInput, horas, AppError } from '../server/domain.js';
+import { precio, piezaInput, estado, apartadoInput, horas, suscripcionInput, AppError } from '../server/domain.js';
 
 const valida = () => true;
 const base = { nombre: 'Collar turquesa', precio: '15000', categoria: 'collar', fotos: [{ url: '/uploads/a.jpg', public_id: 'local:a' }] };
@@ -40,4 +40,14 @@ test('apartado: público exige nombre y teléfono, el panel no', () => {
 test('estado solo admite los valores definidos', () => {
   assert.equal(estado('vendida'), 'vendida');
   assert.throws(() => estado('perdida'), AppError);
+});
+
+test('suscripción push: acepta la que entrega el navegador y rechaza datos raros', () => {
+  const buena = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc123', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } };
+  assert.deepEqual(suscripcionInput(buena), { endpoint: buena.endpoint, p256dh: buena.keys.p256dh, auth: buena.keys.auth });
+  assert.throws(() => suscripcionInput({ ...buena, endpoint: 'http://inseguro.com/x' }), AppError);
+  assert.throws(() => suscripcionInput({ ...buena, endpoint: 'no es url' }), AppError);
+  assert.throws(() => suscripcionInput({ ...buena, keys: { p256dh: 'corta', auth: buena.keys.auth } }), AppError);
+  assert.throws(() => suscripcionInput({ ...buena, keys: { p256dh: buena.keys.p256dh, auth: '<script>' } }), AppError);
+  assert.throws(() => suscripcionInput(null), AppError);
 });

@@ -2,10 +2,11 @@ import express from 'express';
 import helmet from 'helmet';
 import { resolve } from 'node:path';
 import { rateLimit } from 'express-rate-limit';
-import { AppError, CATEGORIAS, piezaInput, estado as estadoInput, apartadoInput, horas as horasInput } from './domain.js';
+import { AppError, CATEGORIAS, piezaInput, estado as estadoInput, apartadoInput, horas as horasInput, suscripcionInput } from './domain.js';
 import { transaction } from './db.js';
 import { installAuth } from './auth.js';
 import { horasApartado, liberarVencidos, apartar, sincronizarApartado, apartadosActivos } from './apartados.js';
+import { crearAvisos, notificarApartado } from './avisos.js';
 import { subirFoto, fotoValida, publicIdValido, borrarFotos, carpetaLocal, almacenamiento } from './images.js';
 
 const PUBLICO = resolve(import.meta.dirname, '..', 'public');
@@ -34,8 +35,12 @@ async function guardarFotos(client, piezaId, fotos) {
   }
 }
 
-export function createApp(pool) {
+// Dirección pública del sitio, para los enlaces de los correos.
+const sitio = req => (process.env.SITIO_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+
+export function createApp(pool, { avisos = crearAvisos() } = {}) {
   const app = express();
+  app.locals.avisos = avisos;
   if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
   app.use(helmet({
     contentSecurityPolicy: { directives: {
@@ -72,7 +77,11 @@ export function createApp(pool) {
     const id = idDe(req.params.id);
     const datos = apartadoInput(req.body, { publico: true });
     await liberarVencidos(pool);
-    const apartado = await transaction(pool, client => apartar(client, id, datos, { origen: 'web', horas: horasApartado() }));
+    const { apartado, aviso } = await transaction(pool, async client => {
+      const a = await apartar(client, id, datos, { origen: 'web', horas: horasApartado() });
+      return { apartado: a, aviso: await notificarApartado(client, a) };
+    });
+    avisos.enSegundoPlano(pool, aviso, sitio(req));
     const [p] = await piezas(pool, 'WHERE p.id=$1', [id]);
     res.status(201).json({ pieza: publica(p), vence_en: apartado.vence_en });
   });
@@ -101,6 +110,40 @@ export function createApp(pool) {
       WHERE id=$1 AND estado='activo' RETURNING pieza_id`, [idDe(req.params.id), plazo]);
     if (!r.rowCount) throw new AppError('Este apartado ya no está activo. Recargue la página.', 409);
     res.json(await piezaAdmin(pool, r.rows[0].pieza_id));
+  });
+
+  // Avisos: bandeja del panel, notificaciones push y correo
+  const noLeidas = async () => (await pool.query('SELECT count(*)::int AS n FROM notificaciones WHERE leida_en IS NULL')).rows[0].n;
+  app.get('/api/admin/notificaciones', async (req, res) => {
+    await liberarVencidos(pool);
+    const { rows } = await pool.query(`
+      SELECT n.id, n.tipo, n.titulo, n.cuerpo, n.pieza_id, n.creada_en, n.leida_en,
+        (SELECT url FROM fotos f WHERE f.pieza_id=n.pieza_id ORDER BY orden LIMIT 1) AS foto
+      FROM notificaciones n ORDER BY n.id DESC LIMIT 40`);
+    res.json({ noLeidas: await noLeidas(), lista: rows, ...avisos.estado() });
+  });
+  app.post('/api/admin/notificaciones/leidas', async (req, res) => {
+    const hasta = Number(req.body?.hasta);
+    if (!Number.isInteger(hasta) || hasta < 1) throw new AppError('Solicitud inválida.');
+    await pool.query('UPDATE notificaciones SET leida_en=now() WHERE id<=$1 AND leida_en IS NULL', [hasta]);
+    await pool.query("DELETE FROM notificaciones WHERE leida_en IS NOT NULL AND creada_en < now()-interval '90 days'");
+    res.json({ noLeidas: await noLeidas() });
+  });
+  app.post('/api/admin/push', async (req, res) => {
+    const s = suscripcionInput(req.body);
+    await pool.query(`INSERT INTO suscripciones_push(usuario_id,endpoint,p256dh,auth) VALUES($1,$2,$3,$4)
+      ON CONFLICT (endpoint) DO UPDATE SET usuario_id=EXCLUDED.usuario_id, p256dh=EXCLUDED.p256dh, auth=EXCLUDED.auth`,
+      [req.usuario.id, s.endpoint, s.p256dh, s.auth]);
+    res.status(201).json({ ok: true });
+  });
+  app.post('/api/admin/push/quitar', async (req, res) => {
+    await pool.query('DELETE FROM suscripciones_push WHERE endpoint=$1', [String(req.body?.endpoint ?? '')]);
+    res.json({ ok: true });
+  });
+  app.post('/api/admin/avisos/probar', async (req, res) => {
+    const n = (await pool.query(`INSERT INTO notificaciones(tipo,titulo,cuerpo) VALUES('prueba','Aviso de prueba',$1) RETURNING *`,
+      [`Si ve este aviso, ${req.usuario.nombre.split(' ')[0]}, los avisos funcionan.`])).rows[0];
+    res.json(await avisos.enviar(pool, n, sitio(req)));
   });
 
   app.post('/api/admin/fotos', express.raw({ type: () => true, limit: '12mb' }), async (req, res) => {

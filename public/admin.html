@@ -8,6 +8,8 @@
   <meta name="theme-color" content="#f7f1ea">
   <meta name="apple-mobile-web-app-title" content="Mile Admin">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/admin.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/admin.js"></script>
 </head>
@@ -24,15 +26,32 @@
     <header class="barra">
       <h1>Mis piezas</h1>
       <div class="enlaces">
+        <button type="button" class="boton campana" id="campana" aria-label="Avisos">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>
+          <span class="globo oculto" id="globo"></span>
+        </button>
         <a class="boton" href="/" target="_blank" rel="noopener">Ver tienda</a>
         <button type="button" class="boton" id="salir">Salir</button>
       </div>
     </header>
+    <button type="button" class="nuevos oculto" id="nuevos"></button>
     <div class="pestanas" id="pestanas"></div>
     <p class="mensaje oculto" id="vacio"></p>
     <ul class="lista" id="lista"></ul>
     <button type="button" class="boton primario nueva" id="nueva">+ Nueva pieza</button>
   </div>
+
+  <dialog class="editor" id="dialogo-avisos">
+    <div class="editor-cabecera">
+      <h2>Avisos</h2>
+      <button type="button" class="boton" id="cerrar-avisos">Cerrar</button>
+    </div>
+    <div class="editor-cuerpo">
+      <div class="activar oculto" id="activar"></div>
+      <ul class="avisos" id="lista-avisos"></ul>
+      <p class="mensaje oculto" id="sin-avisos">Todavía no hay avisos. Aquí va a ver cuando alguien aparte una pieza desde la tienda.</p>
+    </div>
+  </dialog>
 
   <dialog class="editor pequeno" id="dialogo-apartar">
     <form id="form-apartar" novalidate>

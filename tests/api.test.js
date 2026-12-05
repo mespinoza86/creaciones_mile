@@ -13,6 +13,21 @@ process.env.UPLOADS_DIR = uploads;
 const { makePool, migrate } = await import('../server/db.js');
 const { createApp } = await import('../server/app.js');
 const { passwordHash } = await import('../server/auth.js');
+const { crearAvisos } = await import('../server/avisos.js');
+
+// Canales falsos: registran lo que se habría enviado, sin salir a internet.
+const enviadosPush = [], enviadosCorreo = [];
+const avisos = crearAvisos({
+  destinatarios: '',
+  correo: async (para, mensaje) => { enviadosCorreo.push({ para, ...mensaje }); },
+  push: {
+    clavePublica: 'clave-de-prueba',
+    enviar: async (s, datos) => {
+      if (s.endpoint.includes('olvidado')) throw Object.assign(new Error('Gone'), { statusCode: 410 });
+      enviadosPush.push({ endpoint: s.endpoint, ...datos });
+    }
+  }
+});
 
 const testUrl = new URL(process.env.DATABASE_URL);
 testUrl.pathname = '/creaciones_mile_test';
@@ -28,7 +43,7 @@ before(async () => {
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(pool);
   await pool.query('INSERT INTO usuarios(nombre,email,password_hash) VALUES($1,$2,$3)', ['Mile', 'mile@prueba.com', await passwordHash('clave-segura')]);
-  server = createApp(pool).listen(0, '127.0.0.1');
+  server = createApp(pool, { avisos }).listen(0, '127.0.0.1');
   await new Promise(r => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -177,6 +192,83 @@ test('apartados: cliente aparta, solo uno gana, vence solo y el panel lo gestion
   assert.equal((await publicoApi(`/api/piezas/${p.id}/apartar`, { method: 'POST', json: { nombre: 'Ana', telefono: '88888888' } })).status, 409);
   await api(`/api/admin/piezas/${p.id}/estado`, { method: 'PATCH', json: { estado: 'oculta' } });
   assert.equal((await publicoApi(`/api/piezas/${p.id}/apartar`, { method: 'POST', json: { nombre: 'Ana', telefono: '88888888' } })).status, 404);
+});
+
+test('avisos: un apartado web llega a la bandeja, al celular y al correo', async () => {
+  await ingresar();
+  const sub = endpoint => ({ endpoint, keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } });
+  await avisos.esperar();
+  enviadosPush.length = 0;
+  enviadosCorreo.length = 0;
+
+  // Bandeja vacía para empezar (la prueba anterior dejó un aviso de vencimiento)
+  let bandeja = (await api('/api/admin/notificaciones')).data;
+  assert.equal(bandeja.push, true);
+  assert.equal(bandeja.clavePublica, 'clave-de-prueba');
+  if (bandeja.lista.length) await api('/api/admin/notificaciones/leidas', { method: 'POST', json: { hasta: bandeja.lista[0].id } });
+  assert.equal((await api('/api/admin/notificaciones')).data.noLeidas, 0);
+
+  // Dos celulares: uno real y otro que ya desactivó los avisos
+  assert.equal((await api('/api/admin/push', { method: 'POST', json: sub('http://inseguro.com/x') })).status, 400);
+  assert.equal((await api('/api/admin/push', { method: 'POST', json: sub('https://push.ejemplo.com/celular') })).status, 201);
+  assert.equal((await api('/api/admin/push', { method: 'POST', json: sub('https://push.ejemplo.com/celular') })).status, 201, 'repetir no duplica');
+  await api('/api/admin/push', { method: 'POST', json: sub('https://push.ejemplo.com/olvidado') });
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM suscripciones_push')).rows[0].n, 2);
+
+  // Un apartado desde el panel no avisa (lo hizo ella misma)
+  const manual = await nuevaPieza('Aretes perla');
+  await api(`/api/admin/piezas/${manual.id}/apartar`, { method: 'POST', json: { horas: 24 } });
+  assert.equal((await api('/api/admin/notificaciones')).data.noLeidas, 0);
+
+  // Apartado desde la tienda
+  const p = await nuevaPieza('Collar coral');
+  const r = await publicoApi(`/api/piezas/${p.id}/apartar`, { method: 'POST', json: { nombre: 'Ana Mora', telefono: '8888-1234', nota: 'Paso el sábado' } });
+  assert.equal(r.status, 201);
+  await avisos.esperar();
+
+  assert.equal(enviadosPush.length, 1);
+  assert.equal(enviadosPush[0].endpoint, 'https://push.ejemplo.com/celular');
+  assert.equal(enviadosPush[0].titulo, 'Nuevo apartado: Collar coral');
+  assert.match(enviadosPush[0].cuerpo, /Ana Mora · 8888 1234/);
+  assert.match(enviadosPush[0].cuerpo, /“Paso el sábado”/);
+  assert.equal(enviadosPush[0].url, `/admin?ver=${p.id}`);
+  assert.ok(enviadosPush[0].imagen, 'lleva la foto de la pieza');
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM suscripciones_push WHERE endpoint LIKE '%olvidado'")).rows[0].n, 0, 'el celular olvidado se borra');
+
+  assert.equal(enviadosCorreo.length, 1);
+  assert.equal(enviadosCorreo[0].para, 'mile@prueba.com');
+  assert.equal(enviadosCorreo[0].asunto, 'Nuevo apartado: Collar coral');
+  assert.ok(enviadosCorreo[0].texto.includes(`${base}/admin?ver=${p.id}`));
+
+  bandeja = (await api('/api/admin/notificaciones')).data;
+  assert.equal(bandeja.noLeidas, 1);
+  assert.equal(bandeja.lista[0].tipo, 'apartado');
+  assert.equal(bandeja.lista[0].pieza_id, p.id);
+  assert.ok(bandeja.lista[0].foto);
+
+  const leidas = await api('/api/admin/notificaciones/leidas', { method: 'POST', json: { hasta: bandeja.lista[0].id } });
+  assert.equal(leidas.data.noLeidas, 0);
+  assert.equal((await api('/api/admin/notificaciones/leidas', { method: 'POST', json: { hasta: 'x' } })).status, 400);
+
+  // Al vencer, queda un aviso en la bandeja (sin push ni correo)
+  await pool.query("UPDATE apartados SET vence_en=now()-interval '1 minute' WHERE pieza_id=$1 AND estado='activo'", [p.id]);
+  await publicoApi('/api/piezas');
+  bandeja = (await api('/api/admin/notificaciones')).data;
+  assert.equal(bandeja.noLeidas, 1);
+  assert.equal(bandeja.lista[0].tipo, 'vencido');
+  assert.match(bandeja.lista[0].cuerpo, /La había apartado Ana Mora/);
+  assert.equal(enviadosPush.length, 1);
+
+  // Aviso de prueba
+  const prueba = await api('/api/admin/avisos/probar', { method: 'POST' });
+  assert.deepEqual([prueba.data.push, prueba.data.correo], [1, 1]);
+
+  // Desactivar en este celular
+  await api('/api/admin/push/quitar', { method: 'POST', json: { endpoint: 'https://push.ejemplo.com/celular' } });
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM suscripciones_push')).rows[0].n, 0);
+
+  // Sin sesión no se ve la bandeja
+  assert.equal((await publicoApi('/api/admin/notificaciones')).status, 401);
 });
 
 test('salud responde sin base de datos y config expone categorías', async () => {

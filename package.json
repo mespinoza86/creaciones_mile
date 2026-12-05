@@ -17,12 +17,14 @@
     "test": "node --test tests/domain.test.js",
     "test:integration": "node --env-file-if-exists=.env --test --test-concurrency=1 tests/api.test.js",
     "admin:neon": "node --env-file=.env.neon scripts/crear-admin.js",
-    "db:migrate:neon": "node --env-file=.env.neon scripts/migrate.js"
+    "db:migrate:neon": "node --env-file=.env.neon scripts/migrate.js",
+    "push:claves": "node scripts/claves-push.js"
   },
   "dependencies": {
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "web-push": "^4.0.0"
   }
 }

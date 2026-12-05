@@ -61,6 +61,20 @@ export function apartadoInput(body, { publico }) {
   };
 }
 
+// Suscripción push que entrega el navegador (PushSubscription.toJSON()).
+export function suscripcionInput(body) {
+  const endpoint = body?.endpoint;
+  let url = null;
+  try { url = new URL(endpoint); } catch { /* inválida */ }
+  const p256dh = body?.keys?.p256dh, auth = body?.keys?.auth;
+  if (typeof endpoint !== 'string' || endpoint.length > 1000 || url?.protocol !== 'https:'
+    || typeof p256dh !== 'string' || !/^[A-Za-z0-9_-]{80,100}={0,2}$/.test(p256dh)
+    || typeof auth !== 'string' || !/^[A-Za-z0-9_-]{16,32}={0,2}$/.test(auth)) {
+    throw new AppError('Este navegador entregó datos de aviso inválidos.');
+  }
+  return { endpoint, p256dh, auth };
+}
+
 export function piezaInput(body, fotoValida) {
   const categoria = body?.categoria;
   if (!CATEGORIAS.some(c => c.id === categoria)) throw new AppError('Elija una categoría.');

@@ -45,7 +45,7 @@ let temporizador;
 export function aviso(mensaje, { accion, alHacer, error = false } = {}) {
   let caja = $('#aviso');
   if (!caja) { caja = el('div', { id: 'aviso', class: 'aviso', role: 'status', 'aria-live': 'polite' }); document.body.append(caja); }
-  caja.replaceChildren(el('span', { text: mensaje }), accion && el('button', { type: 'button', text: accion, onclick: () => { caja.classList.remove('visible'); alHacer(); } }));
+  caja.replaceChildren(...[el('span', { text: mensaje }), accion && el('button', { type: 'button', text: accion, onclick: () => { caja.classList.remove('visible'); alHacer(); } })].filter(Boolean));
   caja.classList.toggle('error', error);
   caja.classList.add('visible');
   clearTimeout(temporizador);

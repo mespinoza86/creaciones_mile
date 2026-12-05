@@ -70,3 +70,18 @@ El plan gratis apaga el servidor tras 15 minutos sin visitas, y el primer visita
 - **Desde el panel:** "Apartar" registra un apartado acordado por WhatsApp. Ahí el nombre y el teléfono son opcionales y el plazo va de 1 día a 2 semanas.
 - **Vencimiento:** no hay tareas programadas (plan gratis). Cada consulta a la tienda o al panel libera primero los apartados vencidos.
 - **Estados del apartado:** `activo`, `completado` (se vendió), `cancelado` (se liberó) y `vencido`. "Deshacer" dentro de los 15 minutos siguientes reactiva el mismo apartado.
+
+## Avisos de apartados
+
+Cuando un cliente aparta desde la tienda, la administradora se entera por tres vías:
+
+| Canal | Cómo funciona | Qué necesita |
+|---|---|---|
+| **Bandeja del panel** | Campana con contador y franja verde "Nuevo apartado". El vencimiento de un apartado también deja un aviso. | Nada: siempre está activa |
+| **Notificación en el celular** | Web Push. Se activa en cada celular desde la campana, con "Activar avisos en este celular". En iPhone, primero hay que agregar el panel a la pantalla de inicio desde Safari. | `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` |
+| **Correo** | API HTTPS de [Resend](https://resend.com). No se usa SMTP porque Render gratis bloquea esos puertos. | `RESEND_API_KEY` y, opcionalmente, `AVISO_CORREOS` |
+
+- Las claves push se generan una sola vez con `npm run push:claves -- .env.neon`, y después se copian a Render. Si se cambian, cada celular tiene que volver a activar los avisos.
+- Sin dominio propio, Resend envía desde `onboarding@resend.dev` y solo entrega a la dirección con la que se creó la cuenta de Resend. Para avisar a otro correo hay que verificar un dominio en Resend y poner `CORREO_REMITENTE`.
+- "Enviar aviso de prueba", dentro de la campana, prueba los dos canales y dice a cuántos celulares y correos llegó.
+- Los apartados hechos desde el panel no generan aviso, porque los hizo la misma administradora.

@@ -1,4 +1,5 @@
 import { $, el, foto, dinero, codigo, api, aviso, enlacePieza } from './comun.js';
+import { iniciarAvisos, detenerAvisos, refrescarAvisos } from './avisos.js';
 
 let csrf = null;
 let config = { categorias: [], moneda: 'CRC' };
@@ -34,6 +35,7 @@ async function iniciar() {
 
 function mostrarIngreso() {
   csrf = null;
+  detenerAvisos();
   $('#panel').classList.add('oculto');
   if ($('#editor').open) $('#editor').close();
   $('#ingreso').classList.remove('oculto');
@@ -64,6 +66,22 @@ async function mostrarPanel() {
   $('#ingreso').classList.add('oculto');
   $('#panel').classList.remove('oculto');
   await cargar();
+  iniciarAvisos({ pedir, alAbrirPieza: irAPieza, alLlegarNuevos: cargar });
+  // Al tocar una notificación con el panel cerrado, se abre /admin?ver=ID.
+  const ver = Number(new URLSearchParams(location.search).get('ver'));
+  if (ver) { history.replaceState(null, '', '/admin'); irAPieza(ver, { recargar: false }); }
+}
+
+// Lleva a la pestaña donde está la pieza y la resalta.
+async function irAPieza(id, { recargar = true } = {}) {
+  if (recargar) await cargar();
+  const p = piezas.find(x => x.id === id);
+  if (!p) { aviso('Esa pieza ya no existe.', { error: true }); return; }
+  pestana = p.estado;
+  pintar();
+  const item = $(`#lista [data-id="${id}"]`);
+  item?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  item?.classList.add('resaltada');
 }
 
 async function cargar() {
@@ -96,7 +114,7 @@ function itemPieza(p) {
     oculta: [b('Mostrar en la tienda', () => cambiarEstado(p, 'disponible'), 'primario'), b('Editar', () => abrirEditor(p))]
   }[p.estado];
   const nombreCategoria = config.categorias.find(c => c.id === p.categoria)?.nombre ?? p.categoria;
-  return el('li', { class: 'item' },
+  return el('li', { class: 'item', 'data-id': p.id },
     el('img', { src: foto(p.fotos[0]?.url, 200), alt: '', loading: 'lazy' }),
     el('div', {},
       el('h3', { text: p.nombre }),
@@ -168,7 +186,9 @@ formApartar.addEventListener('submit', async e => {
 
 // Al volver a la app (por ejemplo, desde WhatsApp) se ven los apartados nuevos.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && csrf && !$('#editor').open && !dialogoApartar.open) cargar();
+  if (document.visibilityState !== 'visible' || !csrf) return;
+  refrescarAvisos();
+  if (!$('#editor').open && !dialogoApartar.open) cargar();
 });
 
 const MENSAJES = { vendida: 'Marcada como vendida', apartada: 'Marcada como apartada', disponible: 'Visible en la tienda', oculta: 'Oculta de la tienda' };

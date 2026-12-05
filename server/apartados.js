@@ -6,10 +6,17 @@ export function horasApartado() {
 }
 
 // No hay tareas programadas en el plan gratis: los vencidos se liberan cada vez que alguien consulta.
+// Cada pieza liberada deja un aviso en la bandeja del panel (sin push ni correo).
 export async function liberarVencidos(db) {
   await db.query(`
-    WITH v AS (UPDATE apartados SET estado='vencido', cerrado_en=now() WHERE estado='activo' AND vence_en<=now() RETURNING pieza_id)
-    UPDATE piezas SET estado='disponible', actualizada_en=now() WHERE id IN (SELECT pieza_id FROM v) AND estado='apartada'`);
+    WITH v AS (UPDATE apartados SET estado='vencido', cerrado_en=now() WHERE estado='activo' AND vence_en<=now() RETURNING id, pieza_id, nombre),
+    p AS (UPDATE piezas SET estado='disponible', actualizada_en=now() WHERE id IN (SELECT pieza_id FROM v) AND estado='apartada' RETURNING id, nombre)
+    INSERT INTO notificaciones(tipo,titulo,cuerpo,pieza_id,apartado_id)
+    SELECT 'vencido', 'Venció un apartado: ' || p.nombre,
+      'Volvió a estar disponible en la tienda (#' || lpad(p.id::text, 3, '0') || ').'
+        || CASE WHEN v.nombre <> '' THEN ' La había apartado ' || v.nombre || '.' ELSE '' END,
+      p.id, v.id
+    FROM v JOIN p ON p.id = v.pieza_id`);
 }
 
 // El UPDATE condicionado a 'disponible' garantiza que, si dos personas apartan a la vez, solo una lo logre.
