@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: creaciones-mile
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/salud
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: MONEDA
+        value: CRC
+      - key: WHATSAPP
+        value: "50684511505"
+      - key: FACEBOOK_URL
+        value: https://www.facebook.com/profile.php?id=61597121400428
+      # Secretos: se escriben en el panel de Render, nunca en este archivo.
+      - key: DATABASE_URL
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false

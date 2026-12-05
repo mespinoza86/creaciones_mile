@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mis piezas · Creaciones Mile</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f7f1ea">
+  <meta name="apple-mobile-web-app-title" content="Mile Admin">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <form class="ingreso oculto" id="ingreso" novalidate>
+    <h1>Creaciones Mile</h1>
+    <label class="campo"><span>Correo</span><input name="email" type="email" autocomplete="username" required></label>
+    <label class="campo"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="error-form" id="error-ingreso" role="alert"></p>
+    <button class="boton primario ancho">Entrar</button>
+  </form>
+
+  <div class="admin oculto" id="panel">
+    <header class="barra">
+      <h1>Mis piezas</h1>
+      <div class="enlaces">
+        <a class="boton" href="/" target="_blank" rel="noopener">Ver tienda</a>
+        <button type="button" class="boton" id="salir">Salir</button>
+      </div>
+    </header>
+    <div class="pestanas" id="pestanas"></div>
+    <p class="mensaje oculto" id="vacio"></p>
+    <ul class="lista" id="lista"></ul>
+    <button type="button" class="boton primario nueva" id="nueva">+ Nueva pieza</button>
+  </div>
+
+  <dialog class="editor" id="editor">
+    <form id="form-pieza" novalidate>
+      <div class="editor-cabecera">
+        <h2 id="titulo-editor">Nueva pieza</h2>
+        <button type="button" class="boton" data-cancelar>Cancelar</button>
+      </div>
+      <div class="editor-cuerpo">
+        <div class="campo">
+          <span>Fotos <small>· la primera es la portada</small></span>
+          <div class="fotos" id="fotos"></div>
+          <input type="file" id="archivo" accept="image/*" multiple class="oculto">
+        </div>
+        <label class="campo"><span>Nombre</span><input name="nombre" maxlength="120" placeholder="Ej.: Collar turquesa con flor azul" required></label>
+        <label class="campo"><span>Precio</span>
+          <span class="precio-campo"><i id="simbolo">₡</i><input name="precio" inputmode="numeric" placeholder="15000" required></span>
+        </label>
+        <div class="campo"><span>Categoría</span><div class="categorias" id="categorias"></div></div>
+        <label class="campo"><span>Descripción <small>· opcional</small></span><textarea name="descripcion" maxlength="2000" placeholder="Materiales, medidas, colores…"></textarea></label>
+        <p class="error-form" id="error-pieza" role="alert"></p>
+        <button type="button" class="boton oculto" id="ocultar">Ocultar de la tienda</button>
+        <button type="button" class="boton peligro oculto" id="eliminar">Eliminar esta pieza</button>
+      </div>
+      <div class="editor-pie">
+        <button type="button" class="boton" data-cancelar>Cancelar</button>
+        <button class="boton primario" id="guardar">Publicar</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

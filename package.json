@@ -1,0 +1,28 @@
+{
+  "name": "creaciones-mile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "setup:local": "node scripts/local-postgres.js setup",
+    "db:start": "node scripts/local-postgres.js start",
+    "db:stop": "node scripts/local-postgres.js stop",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "admin": "node --env-file-if-exists=.env scripts/crear-admin.js",
+    "test": "node --test tests/domain.test.js",
+    "test:integration": "node --env-file-if-exists=.env --test --test-concurrency=1 tests/api.test.js",
+    "admin:neon": "node --env-file=.env.neon scripts/crear-admin.js",
+    "db:migrate:neon": "node --env-file=.env.neon scripts/migrate.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "pg": "^8.23.1"
+  }
+}
