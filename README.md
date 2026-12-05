@@ -60,6 +60,13 @@ El plan gratis apaga el servidor tras 15 minutos sin visitas, y el primer visita
 | Estado | En la tienda |
 |---|---|
 | `disponible` | Se muestra |
-| `apartada` | Se muestra con el sello "Apartada" |
+| `apartada` | Se muestra con el sello "Apartada"; nadie más puede apartarla |
 | `vendida` | No aparece en la lista, pero su enlace dice que se vendió y ofrece pedir una parecida |
 | `oculta` | No se muestra |
+
+## Apartados
+
+- **Desde la tienda:** el cliente deja su nombre, su teléfono y, si quiere, un comentario. La pieza queda apartada `APARTADO_HORAS` (48 por defecto). El UPDATE condicionado a `estado='disponible'` impide que dos personas aparten la misma pieza.
+- **Desde el panel:** "Apartar" registra un apartado acordado por WhatsApp. Ahí el nombre y el teléfono son opcionales y el plazo va de 1 día a 2 semanas.
+- **Vencimiento:** no hay tareas programadas (plan gratis). Cada consulta a la tienda o al panel libera primero los apartados vencidos.
+- **Estados del apartado:** `activo`, `completado` (se vendió), `cancelado` (se liberó) y `vencido`. "Deshacer" dentro de los 15 minutos siguientes reactiva el mismo apartado.

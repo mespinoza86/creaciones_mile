@@ -34,6 +34,32 @@
     <button type="button" class="boton primario nueva" id="nueva">+ Nueva pieza</button>
   </div>
 
+  <dialog class="editor pequeno" id="dialogo-apartar">
+    <form id="form-apartar" novalidate>
+      <div class="editor-cabecera"><h2>Apartar pieza</h2></div>
+      <div class="editor-cuerpo">
+        <p class="nota" id="apartar-pieza"></p>
+        <label class="campo"><span>Nombre del cliente <small>· opcional</small></span><input name="nombre" maxlength="80"></label>
+        <label class="campo"><span>Teléfono <small>· opcional</small></span><input name="telefono" type="tel" inputmode="tel" placeholder="8888 8888"></label>
+        <label class="campo"><span>Guardarla por</span>
+          <select name="horas">
+            <option value="24">1 día</option>
+            <option value="48" selected>2 días</option>
+            <option value="72">3 días</option>
+            <option value="168">1 semana</option>
+            <option value="336">2 semanas</option>
+          </select>
+        </label>
+        <label class="campo"><span>Nota <small>· opcional</small></span><input name="nota" maxlength="300" placeholder="Ej.: pagó adelanto de ₡5000"></label>
+        <p class="error-form" id="error-apartar" role="alert"></p>
+      </div>
+      <div class="editor-pie">
+        <button type="button" class="boton" id="cancelar-apartar">Cancelar</button>
+        <button class="boton primario">Apartar</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="editor" id="editor">
     <form id="form-pieza" novalidate>
       <div class="editor-cabecera">

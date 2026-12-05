@@ -81,7 +81,7 @@ function pintarDetalle(p) {
   const varias = p.fotos.length > 1;
 
   const consulta = {
-    disponible: { nota: null, boton: 'Lo quiero · Escribir por WhatsApp', texto: `Hola, me interesa la pieza ${codigo(p.id)} "${p.nombre}" (${precioDe(p)}). ¿Está disponible?` },
+    disponible: { nota: null, boton: 'Preguntar por WhatsApp', texto: `Hola, me interesa la pieza ${codigo(p.id)} "${p.nombre}" (${precioDe(p)}).` },
     apartada: { nota: 'Esta pieza está apartada. Si se libera te avisamos: escríbenos.', boton: 'Avisarme si se libera', texto: `Hola, vi que la pieza ${codigo(p.id)} "${p.nombre}" está apartada. ¿Me avisan si se libera?` },
     vendida: { nota: 'Esta pieza ya se vendió. Podemos hacerte una parecida.', boton: 'Pedir una parecida', texto: `Hola, vi la pieza ${codigo(p.id)} "${p.nombre}" que ya se vendió. ¿Podrían hacerme una parecida?` }
   }[p.estado] ?? {};
@@ -99,10 +99,81 @@ function pintarDetalle(p) {
         consulta.nota && el('p', { class: 'nota', text: consulta.nota }),
         p.descripcion && el('p', { class: 'descripcion', text: p.descripcion }),
         el('p', { class: 'codigo', text: `Código ${codigo(p.id)}` }),
-        el('div', { class: 'acciones' },
-          config.whatsapp && el('a', { class: 'boton whatsapp', href: whatsapp(`${consulta.texto}\n${enlacePieza(p.id)}`), target: '_blank', rel: 'noopener', text: consulta.boton }),
+        el('div', { class: 'acciones', id: 'acciones' },
+          p.estado === 'disponible' && el('button', { type: 'button', class: 'boton primario', text: 'Apartar esta pieza', onclick: () => formularioApartar(p) }),
+          config.whatsapp && el('a', { class: `boton ${p.estado === 'disponible' ? '' : 'whatsapp'}`, href: whatsapp(`${consulta.texto}\n${enlacePieza(p.id)}`), target: '_blank', rel: 'noopener', text: consulta.boton }),
           el('button', { type: 'button', class: 'boton', text: 'Compartir', onclick: () => compartir(p) }))))
   );
+}
+
+// ---------- Apartar ----------
+const plazoTexto = horas => (horas % 24 === 0 ? `${horas / 24} ${horas === 24 ? 'día' : 'días'}` : `${horas} horas`);
+const fechaLarga = iso => new Intl.DateTimeFormat('es-CR', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+const recordado = () => { try { return JSON.parse(localStorage.getItem('mile_cliente')) || {}; } catch { return {}; } };
+
+function formularioApartar(p) {
+  const previo = recordado();
+  const error = el('p', { class: 'error-form', role: 'alert' });
+  const boton = el('button', { class: 'boton primario ancho', text: 'Confirmar apartado' });
+  const form = el('form', { class: 'apartar', novalidate: true },
+    el('p', { class: 'nota', text: `Te la guardamos ${plazoTexto(config.apartadoHoras)}. Déjanos tus datos y coordinamos el pago y la entrega por WhatsApp.` }),
+    el('label', { class: 'campo' }, el('span', { text: 'Tu nombre' }), el('input', { name: 'nombre', autocomplete: 'name', maxlength: 80, required: true, value: previo.nombre ?? '' })),
+    el('label', { class: 'campo' }, el('span', { text: 'Tu teléfono (WhatsApp)' }), el('input', { name: 'telefono', type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '8888 8888', required: true, value: previo.telefono ?? '' })),
+    el('label', { class: 'campo' }, el('span', {}, 'Comentario ', el('small', { text: '· opcional' })), el('input', { name: 'nota', maxlength: 300, placeholder: 'Ej.: la recojo el sábado' })),
+    error, boton,
+    el('button', { type: 'button', class: 'boton ancho', text: 'Volver', onclick: () => pintarDetalle(p) }));
+
+  form.addEventListener('input', () => { error.textContent = ''; });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    error.textContent = '';
+    const datos = { nombre: form.nombre.value.trim(), telefono: form.telefono.value.trim(), nota: form.nota.value.trim() };
+    if (!datos.nombre || !datos.telefono) { error.textContent = 'Escribe tu nombre y tu teléfono.'; return; }
+    boton.disabled = true;
+    boton.textContent = 'Apartando…';
+    try {
+      const r = await api(`/api/piezas/${p.id}/apartar`, { method: 'POST', json: datos });
+      try { localStorage.setItem('mile_cliente', JSON.stringify({ nombre: datos.nombre, telefono: datos.telefono })); } catch { /* sin almacenamiento */ }
+      actualizar(r.pieza);
+      confirmacion(r.pieza, datos, r.vence_en);
+    } catch (err) {
+      error.textContent = err.message;
+      boton.disabled = false;
+      boton.textContent = 'Confirmar apartado';
+      if (err.status === 409 || err.status === 404) {
+        try { const fresca = await api(`/api/piezas/${p.id}`); actualizar(fresca); } catch { actualizar({ ...p, estado: 'oculta' }); }
+      }
+    }
+  });
+  $('#acciones').replaceChildren(form);
+  form.nombre.focus({ preventScroll: true });
+  form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function confirmacion(p, datos, venceEn) {
+  const mensaje = `Hola, soy ${datos.nombre}. Acabo de apartar en la página la pieza ${codigo(p.id)} "${p.nombre}" (${precioDe(p)}).${datos.nota ? `\n${datos.nota}` : ''}\n${enlacePieza(p.id)}`;
+  const hasta = fechaLarga(venceEn);
+  dialogo.querySelector('.detalle-texto > .nota')?.remove();
+  $('#acciones').replaceChildren(el('div', { class: 'exito' },
+    el('p', { class: 'exito-titulo', text: `¡Listo, ${datos.nombre.split(' ')[0]}!` }),
+    el('p', { text: `La pieza quedó apartada a tu nombre hasta el ${hasta}${hasta.endsWith('.') ? '' : '.'}` }),
+    el('p', { text: 'Escríbenos por WhatsApp para coordinar el pago y la entrega.' }),
+    config.whatsapp && el('a', { class: 'boton whatsapp ancho', href: whatsapp(mensaje), target: '_blank', rel: 'noopener', text: 'Avisar por WhatsApp' }),
+    el('button', { type: 'button', class: 'boton ancho', text: 'Seguir viendo', onclick: () => dialogo.close() })));
+}
+
+// Refleja en la grilla el nuevo estado de una pieza (apartada, vendida u oculta).
+function actualizar(pieza) {
+  const visible = ['disponible', 'apartada'].includes(pieza.estado);
+  const existe = piezas.some(x => x.id === pieza.id);
+  piezas = visible ? (existe ? piezas.map(x => (x.id === pieza.id ? pieza : x)) : [pieza, ...piezas]) : piezas.filter(x => x.id !== pieza.id);
+  pintarGrilla();
+  const abierta = $('#acciones');
+  if (abierta && !abierta.querySelector('.exito') && pieza.estado !== 'disponible') {
+    const error = abierta.querySelector('.error-form')?.textContent;
+    pintarDetalle(pieza);
+    if (error) $('#acciones').prepend(el('p', { class: 'error-form', role: 'alert', text: error }));
+  }
 }
 
 async function compartir(p) {

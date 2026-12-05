@@ -37,6 +37,30 @@ export function estado(value) {
   return value;
 }
 
+// Teléfono: se guardan solo los dígitos (8 a 15), aceptando espacios, guiones, paréntesis y "+".
+export function telefono(value, { optional = false } = {}) {
+  if (optional && (value === undefined || value === null || String(value).trim() === '')) return '';
+  const limpio = String(value ?? '').replace(/[\s\-().+]/g, '');
+  if (!/^\d{8,15}$/.test(limpio)) throw new AppError('Teléfono: indique un número válido, por ejemplo 8888 8888.');
+  return limpio;
+}
+
+export const HORAS_MAX_APARTADO = 24 * 30;
+export function horas(value) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > HORAS_MAX_APARTADO) throw new AppError('Plazo del apartado inválido.');
+  return n;
+}
+
+// El público debe dejar nombre y teléfono; desde el panel son opcionales (apartados acordados por WhatsApp).
+export function apartadoInput(body, { publico }) {
+  return {
+    nombre: texto(body?.nombre, 'Nombre', { optional: !publico, max: 80 }),
+    telefono: telefono(body?.telefono, { optional: !publico }),
+    nota: texto(body?.nota, 'Nota', { optional: true, max: 300 })
+  };
+}
+
 export function piezaInput(body, fotoValida) {
   const categoria = body?.categoria;
   if (!CATEGORIAS.some(c => c.id === categoria)) throw new AppError('Elija una categoría.');

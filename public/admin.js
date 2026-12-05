@@ -85,8 +85,13 @@ function pintar() {
 function itemPieza(p) {
   const b = (texto, accion, clase = '') => el('button', { type: 'button', class: `boton ${clase}`, text: texto, onclick: accion });
   const acciones = {
-    disponible: [b('Vendida ✓', () => cambiarEstado(p, 'vendida'), 'primario'), b('Apartada', () => cambiarEstado(p, 'apartada')), b('Editar', () => abrirEditor(p)), b('Copiar enlace', () => copiar(p))],
-    apartada: [b('Vendida ✓', () => cambiarEstado(p, 'vendida'), 'primario'), b('Liberar', () => cambiarEstado(p, 'disponible')), b('Editar', () => abrirEditor(p))],
+    disponible: [b('Vendida ✓', () => cambiarEstado(p, 'vendida'), 'primario'), b('Apartar', () => abrirApartar(p)), b('Editar', () => abrirEditor(p)), b('Copiar enlace', () => copiar(p))],
+    apartada: [
+      b('Vendida ✓', () => cambiarEstado(p, 'vendida'), 'primario'),
+      p.apartado?.telefono && el('a', { class: 'boton whatsapp', href: whatsappCliente(p), target: '_blank', rel: 'noopener', text: 'Escribirle' }),
+      p.apartado && b('+1 día', () => extender(p)),
+      b('Liberar', () => cambiarEstado(p, 'disponible')),
+      b('Editar', () => abrirEditor(p))],
     vendida: [b('Volver a disponible', () => cambiarEstado(p, 'disponible')), b('Editar', () => abrirEditor(p))],
     oculta: [b('Mostrar en la tienda', () => cambiarEstado(p, 'disponible'), 'primario'), b('Editar', () => abrirEditor(p))]
   }[p.estado];
@@ -96,8 +101,75 @@ function itemPieza(p) {
     el('div', {},
       el('h3', { text: p.nombre }),
       el('p', { class: 'datos' }, el('b', { text: dinero(p.precio, config.moneda) }), ` · ${nombreCategoria} · ${codigo(p.id)}`),
+      p.estado === 'apartada' && p.apartado && datosCliente(p.apartado),
       el('div', { class: 'botones' }, acciones)));
 }
+
+// ---------- Apartados ----------
+const telefonoVisible = t => (t.length === 8 ? `${t.slice(0, 4)} ${t.slice(4)}` : t);
+const telefonoWhatsapp = t => (t.length === 8 ? `${config.codigoPais}${t}` : t);
+function whatsappCliente(p) {
+  const saludo = p.apartado.nombre ? `Hola ${p.apartado.nombre.split(' ')[0]}` : 'Hola';
+  const texto = `${saludo}, te escribo de Creaciones Mile por la pieza ${codigo(p.id)} "${p.nombre}" (${dinero(p.precio, config.moneda)}) que apartaste.`;
+  return `https://wa.me/${telefonoWhatsapp(p.apartado.telefono)}?text=${encodeURIComponent(texto)}`;
+}
+function faltan(iso) {
+  const min = Math.round((new Date(iso) - Date.now()) / 60000);
+  if (min <= 0) return 'vence ya';
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  if (d) return `vence en ${d} ${d === 1 ? 'día' : 'días'}${h ? ` y ${h} h` : ''}`;
+  if (h) return `vence en ${h} h${m ? ` ${m} min` : ''}`;
+  return `vence en ${m} min`;
+}
+function datosCliente(a) {
+  const pronto = new Date(a.vence_en) - Date.now() < 6 * 3600e3;
+  return el('div', { class: 'cliente' },
+    a.origen === 'web' && el('span', { class: 'web', text: 'Desde la página' }),
+    el('b', { text: [a.nombre || 'Sin nombre', a.telefono && telefonoVisible(a.telefono)].filter(Boolean).join(' · ') }),
+    a.nota && el('span', { text: `“${a.nota}”` }),
+    el('span', { class: `vence ${pronto ? 'pronto' : ''}`, text: faltan(a.vence_en) }));
+}
+
+async function extender(p) {
+  try {
+    const actualizada = await pedir(`/api/admin/apartados/${p.apartado.id}/extender`, { method: 'POST', json: { horas: 24 } });
+    piezas = piezas.map(x => (x.id === p.id ? actualizada : x));
+    pintar();
+    aviso(`Plazo extendido: ${faltan(actualizada.apartado.vence_en)}`);
+  } catch (e) { aviso(e.message, { error: true }); }
+}
+
+const dialogoApartar = $('#dialogo-apartar');
+const formApartar = $('#form-apartar');
+let piezaApartar = null;
+function abrirApartar(p) {
+  piezaApartar = p;
+  formApartar.reset();
+  $('#error-apartar').textContent = '';
+  $('#apartar-pieza').textContent = `${p.nombre} · ${dinero(p.precio, config.moneda)}`;
+  dialogoApartar.showModal();
+}
+$('#cancelar-apartar').addEventListener('click', () => dialogoApartar.close());
+formApartar.addEventListener('submit', async e => {
+  e.preventDefault();
+  const boton = formApartar.querySelector('.primario');
+  boton.disabled = true;
+  try {
+    const p = piezaApartar;
+    const actualizada = await pedir(`/api/admin/piezas/${p.id}/apartar`, { method: 'POST', json: {
+      nombre: formApartar.nombre.value, telefono: formApartar.telefono.value, nota: formApartar.nota.value, horas: Number(formApartar.horas.value) } });
+    piezas = piezas.map(x => (x.id === p.id ? actualizada : x));
+    dialogoApartar.close();
+    pintar();
+    aviso(`Apartada: ${p.nombre}`, { accion: 'Deshacer', alHacer: () => cambiarEstado(actualizada, 'disponible', { deshacer: false }) });
+  } catch (err) { $('#error-apartar').textContent = err.message; }
+  finally { boton.disabled = false; }
+});
+
+// Al volver a la app (por ejemplo, desde WhatsApp) se ven los apartados nuevos.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && csrf && !$('#editor').open && !dialogoApartar.open) cargar();
+});
 
 const MENSAJES = { vendida: 'Marcada como vendida', apartada: 'Marcada como apartada', disponible: 'Visible en la tienda', oculta: 'Oculta de la tienda' };
 async function cambiarEstado(p, nuevo, { deshacer = true } = {}) {
