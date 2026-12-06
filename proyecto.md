@@ -16,7 +16,7 @@
 | Fase 4: reportes y ganancia | Pendiente |
 | Sitio en producción | https://creaciones-mile.onrender.com (panel en `/admin`) |
 | Repositorio | https://github.com/mespinoza86/creaciones_mile (rama `main`) |
-| Último commit publicado | `ca0abfa` Correo de avisos por Brevo |
+| Último commit publicado | `75b8635` Correo de avisos marcado como español |
 
 ### Próximos pasos, en orden (al 2026-12-05)
 1. **Usuario:** cargar `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en Render (copiadas de `.env.neon`). Luego, en el celular de la mamá: agregar el panel a la pantalla de inicio, campana → "Activar avisos en este celular" → "Enviar aviso de prueba". **Todavía no se confirmó** que el push llegue a un iPhone o Android real. Si falla, preguntar modelo y versión del celular y si abrió el panel desde el ícono de inicio.
@@ -27,7 +27,7 @@
 
 ### Documentos de memoria
 - `proyecto.md` (este) **está en GitHub**.
-- `CLAUDE.md` y `conversacion.md` existen **solo en la computadora del usuario**. Se le preguntó si subirlos y todavía no lo decidió. Si el repositorio es público, `conversacion.md` quedaría visible.
+- `CLAUDE.md` y `conversacion.md` **también están en Git** desde el 2026-12-06, por decisión del usuario. Antes de subirlos se tapó la IP de la casa.
 - No hacen falta para que el sitio funcione, pero si se pierde la carpeta, se pierden. Si se suben, la búsqueda de secretos va a mostrar las URLs de ejemplo de `conversacion.md`, que son texto de relleno y no secretos reales.
 
 ---
@@ -370,7 +370,7 @@ Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** p
   - subir el cambio de Resend a Brevo.
 - [ ] **UptimeRobot**: monitor HTTP(s) a `https://creaciones-mile.onrender.com/api/salud` cada 5 minutos. Las 750 horas gratis de Render son por cuenta; CircuitoDashboard está en la misma cuenta, pero dormido (se usa en local), así que no hay conflicto. Después de unos días, revisar el consumo en Neon (Usage).
 - [ ] Borrar las piezas de prueba "Collar 1" y "Collar 2" y los apartados de prueba en producción.
-- [ ] Decidir si la mamá tendrá una cuenta propia (`npm run admin:neon`).
+- [x] Cuenta propia de la mamá: hay 2 cuentas en Neon, y el aviso de prueba saludó a "Milena" (2026-12-06).
 - [ ] Agregar el panel a la pantalla de inicio del celular de la mamá.
 - [ ] Poner el enlace de la tienda en la bio de Facebook (y de Instagram cuando exista).
 - [ ] Cuando exista Instagram: variable `INSTAGRAM_URL` en Render.
@@ -469,3 +469,10 @@ Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** p
     - Gmail detectó el correo como inglés. Se ofreció agregar `lang="es"` al HTML; pendiente de respuesta.
     - El botón se tocó desde la cuenta "Milena".
 35. Se agregó `lang="es"` (documento HTML completo) al correo de avisos, más una aserción en `tests/api.test.js`. Pruebas en verde. **Sin commit ni push**: espera la confirmación del usuario.
+36. El usuario pidió commit y push: `75b8635` subido.
+37. El usuario preguntó qué falta. Se resumió: probar el push en un celular real y un apartado real, pendientes operativos, Fase 3 (siguiente desarrollo), Fase 4 y opcionales. Se le preguntó si se empieza la Fase 3.
+38. El usuario dijo que UptimeRobot y el panel en el celular de la mamá ya están, pidió borrar lo de prueba y subir los md a Git.
+    - En producción hay 43 piezas reales. "Collar 2" (#002) tiene una **foto real** (collar rosado con flor), así que se le preguntó si borrarla o renombrarla.
+    - El apartado activo sobre "Pulsera nativa" parece de un cliente real y no se tocó.
+    - **`suscripciones_push` tiene 0 filas**: ningún celular completó "Activar avisos". Se le pidió revisar.
+    - Se subieron los tres documentos, con la IP de la casa tapada.
