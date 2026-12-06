@@ -14,7 +14,7 @@
     "db:stop": "node scripts/local-postgres.js stop",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
     "admin": "node --env-file-if-exists=.env scripts/crear-admin.js",
-    "test": "node --test tests/domain.test.js",
+    "test": "node --test tests/domain.test.js tests/avisos.test.js",
     "test:integration": "node --env-file-if-exists=.env --test --test-concurrency=1 tests/api.test.js",
     "admin:neon": "node --env-file=.env.neon scripts/crear-admin.js",
     "db:migrate:neon": "node --env-file=.env.neon scripts/migrate.js",

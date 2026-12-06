@@ -79,9 +79,10 @@ Cuando un cliente aparta desde la tienda, la administradora se entera por tres v
 |---|---|---|
 | **Bandeja del panel** | Campana con contador y franja verde "Nuevo apartado". El vencimiento de un apartado también deja un aviso. | Nada: siempre está activa |
 | **Notificación en el celular** | Web Push. Se activa en cada celular desde la campana, con "Activar avisos en este celular". En iPhone, primero hay que agregar el panel a la pantalla de inicio desde Safari. | `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` |
-| **Correo** | API HTTPS de [Resend](https://resend.com). No se usa SMTP porque Render gratis bloquea esos puertos. | `RESEND_API_KEY` y, opcionalmente, `AVISO_CORREOS` |
+| **Correo** | API HTTPS de [Brevo](https://www.brevo.com). No se usa SMTP porque Render gratis bloquea esos puertos. | `BREVO_API_KEY`, `CORREO_REMITENTE` (la dirección verificada en Brevo) y, opcionalmente, `AVISO_CORREOS` |
 
 - Las claves push se generan una sola vez con `npm run push:claves -- .env.neon`, y después se copian a Render. Si se cambian, cada celular tiene que volver a activar los avisos.
-- Sin dominio propio, Resend envía desde `onboarding@resend.dev` y solo entrega a la dirección con la que se creó la cuenta de Resend. Para avisar a otro correo hay que verificar un dominio en Resend y poner `CORREO_REMITENTE`.
+- Brevo no necesita dominio: se verifica una sola dirección remitente (por ejemplo, un Gmail) en *Senders* y desde ahí envía a cualquier correo. Gratis: 300 correos al día.
+- `RESEND_API_KEY` queda como alternativa para cuando haya dominio propio. Sin dominio, Resend solo entrega al dueño de la cuenta. Si hay `BREVO_API_KEY`, se usa Brevo.
 - "Enviar aviso de prueba", dentro de la campana, prueba los dos canales y dice a cuántos celulares y correos llegó.
 - Los apartados hechos desde el panel no generan aviso, porque los hizo la misma administradora.

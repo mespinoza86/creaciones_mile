@@ -29,12 +29,14 @@ services:
         sync: false
       - key: CLOUDINARY_URL
         sync: false
-      # Avisos de apartados (opcionales): claves push de .env.neon y clave de Resend.
+      # Avisos de apartados (opcionales): claves push de .env.neon y correo por Brevo.
       - key: VAPID_PUBLIC_KEY
         sync: false
       - key: VAPID_PRIVATE_KEY
         sync: false
-      - key: RESEND_API_KEY
+      - key: BREVO_API_KEY
+        sync: false
+      - key: CORREO_REMITENTE
         sync: false
       - key: AVISO_CORREOS
         sync: false

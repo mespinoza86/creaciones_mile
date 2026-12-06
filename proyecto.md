@@ -11,14 +11,24 @@
 |---|---|
 | Fase 1: catálogo público y panel para subir piezas | **Hecha y publicada** |
 | Fase 2: apartados desde la tienda con vencimiento automático | **Hecha y publicada** |
-| Avisos de apartados: bandeja en el panel, push al celular y correo | **Hecho y probado en local, sin commit ni publicar** (sección 12) |
+| Avisos de apartados: bandeja en el panel, push al celular y correo | **Publicado** (commit `c000459`). El push requiere las claves VAPID en Render. El correo se cambió a **Brevo** (2026-12-06, sin subir todavía) y requiere `BREVO_API_KEY` y `CORREO_REMITENTE` |
 | Fase 3: ventas y caja chica | Pendiente (diseño en la sección 12) |
 | Fase 4: reportes y ganancia | Pendiente |
 | Sitio en producción | https://creaciones-mile.onrender.com (panel en `/admin`) |
 | Repositorio | https://github.com/mespinoza86/creaciones_mile (rama `main`) |
-| Último commit publicado | `0f2d712` Fase 2: apartados desde la tienda con vencimiento automático |
+| Último commit publicado | `c000459` Avisos de apartados: bandeja en el panel, push al celular y correo |
 
-Lo próximo: que el usuario cree la cuenta de Resend y cargue en Render las variables de avisos (sección 13), subir los avisos cuando lo pida, y después la Fase 3.
+### Próximos pasos, en orden (al 2026-12-05)
+1. **Usuario:** cargar `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en Render (copiadas de `.env.neon`). Luego, en el celular de la mamá: agregar el panel a la pantalla de inicio, campana → "Activar avisos en este celular" → "Enviar aviso de prueba". **Todavía no se confirmó** que el push llegue a un iPhone o Android real. Si falla, preguntar modelo y versión del celular y si abrió el panel desde el ícono de inicio.
+2. **Usuario:** pendientes operativos de la sección 13 (UptimeRobot, borrar piezas de prueba, cuenta de la mamá, enlace en Facebook).
+3. **Siguiente desarrollo: Fase 3, ventas y caja chica.** El diseño ya está acordado (sección 12). Es lo que el usuario pidió desde el principio.
+4. **Correo de avisos con Brevo.** El código ya está cambiado en local, pero falta subirlo. El usuario ya tiene cuenta de Brevo por la quiniela. Hay que verificar un remitente para la tienda, crear la API key y cargar `BREVO_API_KEY` y `CORREO_REMITENTE` en Render.
+5. **Después:** Fase 4 y, opcionalmente, un dominio propio.
+
+### Documentos de memoria
+- `proyecto.md` (este) **está en GitHub**.
+- `CLAUDE.md` y `conversacion.md` existen **solo en la computadora del usuario**. Se le preguntó si subirlos y todavía no lo decidió. Si el repositorio es público, `conversacion.md` quedaría visible.
+- No hacen falta para que el sitio funcione, pero si se pierde la carpeta, se pierden. Si se suben, la búsqueda de secretos va a mostrar las URLs de ejemplo de `conversacion.md`, que son texto de relleno y no secretos reales.
 
 ---
 
@@ -53,7 +63,7 @@ Lo próximo: que el usuario cree la cuenta de Resend y cargue en Render las vari
 | **Sesión de 30 días** para el panel | Que la mamá no tenga que escribir la contraseña cada vez. |
 | **Vencimiento de apartados "perezoso"** | El plan gratis no tiene tareas programadas: cada consulta a la tienda o al panel libera primero los vencidos. |
 | **Región Oregon en Render** | El proyecto de Neon quedó en `us-west-2` (Oregon); el servidor se puso en la misma región para reducir la latencia. |
-| **Correo por la API HTTPS de Resend**, no SMTP | Render gratis bloquea los puertos SMTP (25, 465 y 587) desde 2025, así que Gmail con contraseña de aplicación no sirve ahí. Resend es gratis (100 correos al día, 3000 al mes) y no necesita librería: un `fetch`. Sin dominio propio solo entrega al correo dueño de la cuenta de Resend. |
+| **Correo por la API HTTPS de Brevo**, no SMTP (cambiado el 2026-12-06) | Render gratis bloquea los puertos SMTP (25, 465 y 587), así que Gmail con contraseña de aplicación no sirve ahí. Primero se eligió Resend, pero sin dominio propio Resend solo entrega al dueño de la cuenta. El usuario señaló que en la quiniela usa **Brevo**, que verifica una sola dirección remitente sin dominio y envía a cualquiera (300 al día gratis). Se adoptó Brevo con el mismo `fetch` a `api.brevo.com/v3/smtp/email`. Resend queda como alternativa por si hay dominio. |
 | **Web Push con `web-push` y claves VAPID** | Es lo que permite avisar con el panel cerrado. En iPhone exige iOS 16.4 o superior y el panel agregado a la pantalla de inicio; por eso se agregaron el manifiesto y los íconos PNG. |
 | **Una sola bandeja compartida** (`leida_en` global) | Es una tienda familiar: si cualquiera de las cuentas abre los avisos, quedan vistos para todos. |
 | **Avisos solo para apartados desde la tienda** | Los del panel los hace la misma administradora. Los vencimientos dejan aviso solo en la bandeja, sin push ni correo. |
@@ -72,7 +82,7 @@ Lo próximo: que el usuario cree la cuenta de Resend y cargue en Render las vari
 | Cloudinary | Fotos | Carpeta `creaciones-mile/`. Subida firmada desde el servidor (sin SDK). |
 | GitHub | Código | `mespinoza86/creaciones_mile`. |
 | UptimeRobot | Ping anti-sueño | **Pendiente de configurar** (sección 13). |
-| Resend | Correo de avisos | **Pendiente: el usuario debe crear la cuenta** y la `RESEND_API_KEY`. |
+| Brevo | Correo de avisos | El usuario ya tiene cuenta (la usa la quiniela). **Pendiente:** verificar un remitente para la tienda en *Senders*, crear una API key y cargarla en Render. |
 
 ### Archivos de configuración local (ignorados por Git)
 
@@ -88,7 +98,7 @@ Lo próximo: que el usuario cree la cuenta de Resend y cargue en Render las vari
 
 `NODE_VERSION=24`, `NODE_ENV=production`, `HOST=0.0.0.0`, `COOKIE_SECURE=true`, `TRUST_PROXY=true`, `MONEDA=CRC`, `WHATSAPP=50684511505`, `FACEBOOK_URL=…`, `DATABASE_URL` (secreta), `CLOUDINARY_URL` (secreta).
 Opcionales: `INSTAGRAM_URL` (cuando exista), `APARTADO_HORAS` (por defecto 48) y `CODIGO_PAIS` (por defecto 506).
-Avisos (**todavía no cargadas en Render**): `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (se copian de `.env.neon`), `RESEND_API_KEY` y, si hace falta, `AVISO_CORREOS` (por defecto, el correo de todas las cuentas del panel), `CORREO_REMITENTE`, `ZONA_HORARIA` (por defecto `America/Costa_Rica`) y `SITIO_URL` (por defecto se toma de la petición).
+Avisos (**todavía no cargadas en Render**): `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (se copian de `.env.neon`), `BREVO_API_KEY` y `CORREO_REMITENTE` (la dirección verificada en Brevo), y, si hace falta, `AVISO_CORREOS` (por defecto, el correo de todas las cuentas del panel), `CORREO_NOMBRE`, `RESEND_API_KEY` (solo con dominio propio), `ZONA_HORARIA` (por defecto `America/Costa_Rica`) y `SITIO_URL` (por defecto se toma de la petición).
 Health Check Path recomendado: `/api/salud`.
 `render.yaml` existe y describe lo mismo como Blueprint, pero **el servicio real no se creó desde él**. Si se cambian variables, hay que hacerlo en el panel.
 
@@ -112,7 +122,7 @@ creaciones_mile/
 │  ├─ domain.js       Validaciones: texto, email, precio, teléfono, horas, piezaInput, apartadoInput
 │  ├─ images.js       Cloudinary (subida/borrado firmados) o carpeta local en desarrollo
 │  ├─ apartados.js    Lógica de apartados: apartar, liberar vencidos (con aviso), sincronizar con estado
-│  └─ avisos.js       Texto de los avisos, envío por push (web-push) y por correo (Resend), sin lanzar errores
+│  └─ avisos.js       Texto de los avisos, envío por push (web-push) y por correo (Brevo, o Resend si hay dominio), sin lanzar errores
 ├─ db/
 │  ├─ 001-inicial.sql     usuarios, sesiones, piezas, fotos
 │  ├─ 002-apartados.sql   apartados (+ migra piezas que ya estaban "apartada")
@@ -134,6 +144,7 @@ creaciones_mile/
 │  └─ claves-push.js      Genera las claves VAPID y las escribe en un .env sin mostrar la privada
 ├─ tests/
 │  ├─ domain.test.js      Validaciones (6 pruebas)
+│  ├─ avisos.test.js      Envío por Brevo y Resend con un fetch falso (4 pruebas)
 │  └─ api.test.js         API completa contra creaciones_mile_test (4 pruebas; los avisos usan canales falsos)
 ├─ render.yaml, package.json, .env.example, .gitignore
 ├─ README.md            Guía técnica breve (instalación, despliegue, estados)
@@ -274,6 +285,8 @@ npm run push:claves -- .env.neon   # claves VAPID (solo si el archivo no las tie
 
 **Pruebas en navegador:** se hicieron con el Playwright instalado en `../CircuitoDashboard/node_modules/playwright`, usando `chromium.launch({ channel: 'msedge' })`, porque los navegadores descargados de Playwright no coinciden con su versión. Los scripts de prueba quedaron en el scratchpad de la sesión, que no es permanente. Si se necesitan otra vez, hay que reescribirlos con el mismo enfoque: emulación de iPhone 13, ingreso, crear piezas con `setInputFiles`, apartar desde otro contexto y capturas.
 
+**Probar notificaciones push:** el modo sin ventana (headless) de Edge no puede suscribirse. Hay que usar `chromium.launchPersistentContext(perfil, { channel: 'msedge', headless: false, args: ['--window-position=-2400,0'] })` con `grantPermissions(['notifications'])`. Con eso se suscribe al servicio de push de Windows y llega una notificación real, que puede aparecer en la pantalla del usuario. El perfil del navegador se borra antes de cada prueba, para probar la activación desde cero. La base local ya tiene piezas y apartados de esas pruebas.
+
 Hay fotos de prueba sueltas en `.local/uploads/`. El asistente no pudo borrarlas porque un control de seguridad bloqueó el `rm`. Son inofensivas y el usuario puede borrar esa carpeta.
 
 ---
@@ -319,7 +332,7 @@ Tienda pública (grilla de 2, 3 o 4 columnas, filtros por categoría, detalle co
 ### Fase 2 (hecha, publicada el 2026-12-04, commit `0f2d712`)
 Apartados desde la tienda y desde el panel, vencimiento automático, extender, escribirle al cliente, protección contra apartados simultáneos y límite por IP.
 
-### Avisos de apartados (hecho el 2026-12-05; sin commit ni publicar)
+### Avisos de apartados (hecho y publicado el 2026-12-05, commit `c000459`)
 El usuario pidió los tres canales: correo, notificación push y avisos dentro de la app. Detalle en las secciones 3, 6, 7 y 8.
 
 Probado:
@@ -348,8 +361,14 @@ Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** p
 
 ## 13. Pendientes operativos (los hace el usuario)
 
-- [ ] **Avisos, para publicarlos:** crear una cuenta en resend.com con el correo que recibirá los avisos y crear una API key. En Render, agregar `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (copiadas de `.env.neon`), `RESEND_API_KEY` y, si hace falta, `AVISO_CORREOS`. Después, en cada celular: campana → "Activar avisos en este celular" (en iPhone, antes agregar el panel a inicio desde Safari) y "Enviar aviso de prueba".
-- [ ] **UptimeRobot**: monitor HTTP(s) a `https://creaciones-mile.onrender.com/api/salud` cada 5 minutos.
+- [ ] **Push (ahora):** en Render, agregar `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`, copiadas de `.env.neon`. Después, en cada celular: campana → "Activar avisos en este celular" (en iPhone, antes agregar el panel a inicio desde Safari) → "Enviar aviso de prueba". Mientras falten las claves, la campana dice "Los avisos al celular y por correo todavía no están configurados".
+- [ ] **Correo por Brevo:**
+  - en Brevo, *Senders* → agregar y verificar la dirección remitente de la tienda;
+  - *SMTP & API* → *API Keys* → crear una clave;
+  - en Render, agregar `BREVO_API_KEY` y `CORREO_REMITENTE` (esa dirección) y, si hace falta, `AVISO_CORREOS` (por defecto, todas las cuentas del panel);
+  - **autorizar en Brevo (Security → Authorized IPs) las IPs de salida de Render** (servicio → Connect → Outbound); sin eso, Brevo responde 401;
+  - subir el cambio de Resend a Brevo.
+- [ ] **UptimeRobot**: monitor HTTP(s) a `https://creaciones-mile.onrender.com/api/salud` cada 5 minutos. Las 750 horas gratis de Render son por cuenta; CircuitoDashboard está en la misma cuenta, pero dormido (se usa en local), así que no hay conflicto. Después de unos días, revisar el consumo en Neon (Usage).
 - [ ] Borrar las piezas de prueba "Collar 1" y "Collar 2" y los apartados de prueba en producción.
 - [ ] Decidir si la mamá tendrá una cuenta propia (`npm run admin:neon`).
 - [ ] Agregar el panel a la pantalla de inicio del celular de la mamá.
@@ -357,10 +376,13 @@ Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** p
 - [ ] Cuando exista Instagram: variable `INSTAGRAM_URL` en Render.
 - [ ] (Opcional) Dominio propio; respaldos semanales de Neon cuando haya ventas registradas.
 - [ ] (Opcional) Borrar `.local/uploads/`, que tiene fotos de prueba.
+- [ ] **Antes de diciembre de 2027:** renovar la clave de Brevo `creaciones-mile`, o antes si pasa 90 días sin uso. Crear una nueva y reemplazar `BREVO_API_KEY` en Render.
 
 ---
 
-## 14. Bitácora (2026-12-04)
+## 14. Bitácora
+
+### 2026-12-04
 
 1. El usuario mostró un collage de collares y su página de Facebook y pidió una propuesta. Se propuso Mongo o Neon, Cloudinary y Render; apartados por WhatsApp; panel sencillo.
 2. El usuario preguntó por la facilidad para la mamá. Se explicó: 3 pasos para subir y 1 toque para marcar vendida.
@@ -383,5 +405,56 @@ Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** p
     - Se generaron claves VAPID en `.env` y `.env.neon`.
     - Se corrigieron el "undefined" del aviso flotante y el encabezado en 360 px.
     - Pruebas y navegador en verde.
-    - **Sin commit**: falta cargar las variables en Render y que el usuario pida subirlo.
+    - El usuario pidió subirlo y dejar Resend para después. Commit `c000459` publicado. `CLAUDE.md` y `conversacion.md` siguen sin subir, porque el usuario no lo ha decidido.
+16. Verificado en producción:
+    - Render publicó en unos 4,5 minutos.
+    - `/sw.js`, `/admin.webmanifest`, `/icono-192.png` y `/avisos.js` responden 200.
+    - `/api/admin/notificaciones` responde 401 sin sesión.
+    - La tienda sigue funcionando.
+    - En Neon están aplicadas `001`, `002` y `003`, y la tabla de notificaciones está vacía.
+    - Al usuario se le dieron los pasos para cargar las claves VAPID y activar los avisos en el celular.
+17. El usuario pidió dejar los tres documentos completos para retomar desde cero otro día. Se agregaron:
+    - los próximos pasos en orden y el estado de los documentos (sección 1);
+    - el pendiente de push separado del de correo (sección 13);
+    - cómo probar el push (sección 9);
+    - reglas nuevas en `CLAUDE.md`.
     - Ojo: `conversacion.md` tiene URLs de ejemplo con `neon.tech` y `cloudinary://123…` (de relleno, no son secretos). Si se sube, la búsqueda de secretos va a mostrar esas líneas.
+
+### 2026-12-06
+18. El usuario preguntó cómo mantener activa la página y cómo evitar que el ping gaste la base de datos.
+    - Se explicó UptimeRobot cada 5 minutos a `/api/salud`.
+    - Se verificó que esa ruta está declarada antes de cualquier consulta (`server/app.js`): no toca Neon.
+    - En vivo, la primera llamada tardó 22 s porque Render estaba dormido.
+    - Advertencias que se le dieron:
+      - Las 750 horas gratis de Render son **por cuenta** y se comparten entre todos sus servicios gratis. Si CircuitoDashboard también se mantiene despierto, no alcanzan.
+      - El panel abierto consulta la base cada 90 s.
+      - Las visitas reales sí despiertan Neon, y eso es normal.
+    - El usuario confirmó que CircuitoDashboard está en la misma cuenta de Render, pero hoy lo usa en local y sin ping. Si su servicio de Render no recibe visitas, duerme y casi no gasta horas, así que alcanza para tener Creaciones Mile despierta todo el mes. Si algún día CircuitoDashboard necesita estar despierto en Render, hay que pasar uno de los dos a plan pago o a otra cuenta.
+19. El usuario preguntó cómo registrar otro correo de administración. Se le explicó `npm run admin:neon -- --email … --nombre "…"`, que pide la contraseña en la terminal. No existe un comando para borrar cuentas; si hace falta, hay que hacerlo con SQL o agregar un script.
+20. El usuario preguntó cómo se corre "en Neon" desde su PC. Se le explicó:
+    - El comando se corre en la terminal de VS Code, en la carpeta del proyecto.
+    - `:neon` solo hace que use `.env.neon` y se conecte a Neon por internet.
+    - No hace falta el servidor ni la base local.
+21. El usuario no entendió la limitación de Resend. Se le explicó que, sin dominio, solo entrega al correo dueño de la cuenta de Resend. Opciones:
+    - crear Resend con el correo de la mamá;
+    - crear Resend con un correo y reenviar con una regla de Gmail;
+    - comprar un dominio y verificarlo en Resend.
+
+    Recomendación: por ahora, push en los dos celulares. El correo es un extra.
+22. El usuario preguntó por qué en la quiniela sí puede enviar correos a cualquiera sin dominio.
+    - Se revisó `../quiniela/14_Agosto_2026/quinieladeportivaglobal/src/correo.js`: allá usa **Brevo**, con un remitente verificado y sin dominio.
+    - Se reconoció el error de haber elegido Resend sin revisar eso.
+    - Se cambió `server/avisos.js` a Brevo (`correoWeb()`; Resend queda como alternativa) y se agregó `tests/avisos.test.js`.
+    - Pruebas: 10 de validación y correo, y 4 de integración, en verde.
+    - **Sin commit**: falta que el usuario pida subirlo.
+23. El usuario quiere un Gmail nuevo para la tienda (`creacionesmile@gmail.com` está ocupado). Se recomendaron `creacionesmilecr`, `creacionesmile84511505` y `tiendacreacionesmile`. Pendiente: que diga cuál creó, para registrarlo como remitente de Brevo.
+24. El usuario creó el Gmail nuevo (falta saber cuál). Se le dieron los pasos: verificar el remitente en Brevo (Senders), crear la API key `creaciones-mile`, cargar `BREVO_API_KEY`, `CORREO_REMITENTE` y las VAPID en Render, y opcionalmente poner `BREVO_API_KEY` y `CORREO_REMITENTE` en `.env.neon` para enviar una prueba real desde la PC antes de subir.
+25. Clave de Brevo: se recomendó **Restricted**, solo con permiso de envío transaccional. Si da error de permisos, usar Full access.
+26. Se creó la clave de Brevo `creaciones-mile`: Restricted, con Transactional email en "All" y el resto en "None". **Vence el 6 de diciembre de 2027, o tras 90 días sin uso.** Si vence, solo dejan de salir los correos; la bandeja y el push siguen. "Enviar aviso de prueba" cuenta como uso.
+27. Se indicó poner `BREVO_API_KEY` y `CORREO_REMITENTE` **solo en `.env.neon`** (en `.env` mandaría correos reales al probar en local) y las mismas variables en Render.
+28. El remitente quedó como `creacionesmilecr@gmail.com` (en `.env.neon` junto con `BREVO_API_KEY`).
+    - La prueba real desde la PC **falló con un 401 de Brevo**: la cuenta tiene **bloqueo de IP** (Security → Authorized IPs) y la IP de la casa no está autorizada.
+    - Hay que autorizar las IPs de salida de Render (servicio → Connect → Outbound) en Brevo. Si no, en producción también fallará.
+    - Se recomendó no desactivar el bloqueo.
+    - Pendiente: que el usuario autorice las IPs, y después subir el cambio a Brevo y probar.
+29. El usuario señaló que en la quiniela nunca tuvo que autorizar IPs. Probablemente las de Render ya están autorizadas en Brevo, y la prueba desde la PC solo mostró que falta la IP de la casa. Se decidió probar desde Render. El cambio a Brevo está **preparado, pero sin commit**: el push fue bloqueado por permisos y espera que el usuario diga "súbelo". Después: "Enviar aviso de prueba" en la campana.

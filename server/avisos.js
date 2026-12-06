@@ -3,7 +3,7 @@ import { setVapidDetails, sendNotification } from 'web-push';
 // Avisos a la administradora. Hay tres canales:
 // 1. Bandeja dentro del panel (tabla notificaciones). Siempre funciona.
 // 2. Notificación push al celular (Web Push con claves VAPID). Requiere VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY.
-// 3. Correo por la API HTTPS de Resend. Requiere RESEND_API_KEY. No se usa SMTP porque Render gratis bloquea esos puertos.
+// 3. Correo por la API HTTPS de Brevo (BREVO_API_KEY y CORREO_REMITENTE). No se usa SMTP porque Render gratis bloquea esos puertos.
 // Push y correo son opcionales: sin sus variables, simplemente no se envían.
 
 const zona = () => process.env.ZONA_HORARIA || 'America/Costa_Rica';
@@ -25,18 +25,33 @@ export async function notificarApartado(client, apartado) {
     [`Nuevo apartado: ${p.nombre}`, cuerpo, p.id, apartado.id])).rows[0];
 }
 
-export function correoResend(env = process.env) {
-  const clave = env.RESEND_API_KEY;
-  if (!clave) return null;
-  const remitente = env.CORREO_REMITENTE || 'Creaciones Mile <onboarding@resend.dev>';
-  return async (para, { asunto, texto, html }) => {
-    const res = await fetch('https://api.resend.com/emails', {
+// Correo. Brevo (lo mismo que usa la quiniela): permite verificar UNA dirección remitente
+// sin tener dominio propio y desde ahí envía a cualquier correo. Gratis: 300 al día.
+// Resend queda para el día que haya dominio propio: sin dominio solo entrega al dueño de la cuenta.
+export function correoWeb(env = process.env) {
+  const nombre = env.CORREO_NOMBRE || 'Creaciones Mile';
+  if (env.BREVO_API_KEY) {
+    if (!env.CORREO_REMITENTE) { console.error('Falta CORREO_REMITENTE (la dirección verificada en Brevo): no se enviarán correos.'); return null; }
+    return enviarCon('Brevo', 'https://api.brevo.com/v3/smtp/email', { 'api-key': env.BREVO_API_KEY, accept: 'application/json' },
+      (para, m) => ({ sender: { email: env.CORREO_REMITENTE, name: nombre }, to: [{ email: para }], subject: m.asunto, textContent: m.texto, htmlContent: m.html }));
+  }
+  if (env.RESEND_API_KEY) {
+    const remitente = env.CORREO_REMITENTE || 'onboarding@resend.dev';
+    return enviarCon('Resend', 'https://api.resend.com/emails', { authorization: `Bearer ${env.RESEND_API_KEY}` },
+      (para, m) => ({ from: `${nombre} <${remitente}>`, to: [para], subject: m.asunto, text: m.texto, html: m.html }));
+  }
+  return null;
+}
+function enviarCon(proveedor, url, encabezados, cuerpo) {
+  return async (para, mensaje) => {
+    const res = await fetch(url, {
       method: 'POST',
-      headers: { authorization: `Bearer ${clave}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: remitente, to: [para], subject: asunto, text: texto, html }),
+      headers: { 'content-type': 'application/json', ...encabezados },
+      body: JSON.stringify(cuerpo(para, mensaje)),
       signal: AbortSignal.timeout(10000)
     });
-    if (!res.ok) throw new Error(`Resend respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    // El cuerpo del error dice si falta verificar el remitente o si se acabó la cuota del día.
+    if (!res.ok) throw new Error(`${proveedor} respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
   };
 }
 
@@ -68,7 +83,7 @@ function mensajeCorreo({ titulo, cuerpo, enlace }) {
   };
 }
 
-export function crearAvisos({ correo = correoResend(), push = pushWeb(), destinatarios = process.env.AVISO_CORREOS } = {}) {
+export function crearAvisos({ correo = correoWeb(), push = pushWeb(), destinatarios = process.env.AVISO_CORREOS } = {}) {
   const enCurso = new Set();
 
   async function correos(db) {
