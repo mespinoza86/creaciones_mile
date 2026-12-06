@@ -2,11 +2,13 @@ import express from 'express';
 import helmet from 'helmet';
 import { resolve } from 'node:path';
 import { rateLimit } from 'express-rate-limit';
-import { AppError, CATEGORIAS, piezaInput, estado as estadoInput, apartadoInput, horas as horasInput, suscripcionInput } from './domain.js';
+import { AppError, CATEGORIAS, METODOS_PAGO, piezaInput, estado as estadoInput, apartadoInput, horas as horasInput, suscripcionInput,
+  ventaInput, movimientoInput, arqueoInput, mes as mesInput } from './domain.js';
 import { transaction } from './db.js';
 import { installAuth } from './auth.js';
 import { horasApartado, liberarVencidos, apartar, sincronizarApartado, apartadosActivos } from './apartados.js';
 import { crearAvisos, notificarApartado } from './avisos.js';
+import { hoy, vender, anularVenta, sincronizarVenta, ventasVigentes, ventasDelMes, resumenCaja, arquear } from './ventas.js';
 import { subirFoto, fotoValida, publicIdValido, borrarFotos, carpetaLocal, almacenamiento } from './images.js';
 
 const PUBLICO = resolve(import.meta.dirname, '..', 'public');
@@ -23,7 +25,8 @@ const publica = p => ({ id: p.id, nombre: p.nombre, descripcion: p.descripcion, 
 async function piezaAdmin(db, id) {
   const [p] = await piezas(db, 'WHERE p.id=$1', [id]);
   if (!p) throw new AppError('Pieza no encontrada.', 404);
-  return { ...p, apartado: (await apartadosActivos(db, id)).get(id) ?? null };
+  const [apartados, ventas] = await Promise.all([apartadosActivos(db, id), ventasVigentes(db, id)]);
+  return { ...p, apartado: apartados.get(id) ?? null, venta: ventas.get(id) ?? null };
 }
 const idDe = value => { const id = Number(value); if (!Number.isInteger(id) || id < 1) throw new AppError('Pieza no encontrada.', 404); return id; };
 
@@ -55,7 +58,7 @@ export function createApp(pool, { avisos = crearAvisos() } = {}) {
   app.get('/api/config', (req, res) => res.json({
     whatsapp: (process.env.WHATSAPP || '').replace(/\D/g, ''),
     facebook: process.env.FACEBOOK_URL || '', instagram: process.env.INSTAGRAM_URL || '',
-    moneda: process.env.MONEDA || 'CRC', categorias: CATEGORIAS,
+    moneda: process.env.MONEDA || 'CRC', categorias: CATEGORIAS, metodosPago: METODOS_PAGO.map(({ id, nombre }) => ({ id, nombre })),
     apartadoHoras: horasApartado(), codigoPais: (process.env.CODIGO_PAIS || '506').replace(/\D/g, '')
   }));
 
@@ -91,8 +94,8 @@ export function createApp(pool, { avisos = crearAvisos() } = {}) {
   // Panel de administración
   app.get('/api/admin/piezas', async (req, res) => {
     await liberarVencidos(pool);
-    const [lista, activos] = await Promise.all([piezas(pool), apartadosActivos(pool)]);
-    res.json(lista.map(p => ({ ...p, apartado: activos.get(p.id) ?? null })));
+    const [lista, activos, ventas] = await Promise.all([piezas(pool), apartadosActivos(pool), ventasVigentes(pool)]);
+    res.json(lista.map(p => ({ ...p, apartado: activos.get(p.id) ?? null, venta: ventas.get(p.id) ?? null })));
   });
 
   app.post('/api/admin/piezas/:id/apartar', async (req, res) => {
@@ -146,6 +149,60 @@ export function createApp(pool, { avisos = crearAvisos() } = {}) {
     res.json(await avisos.enviar(pool, n, sitio(req)));
   });
 
+  // Ventas y caja (Fase 3)
+  app.post('/api/admin/piezas/:id/vender', async (req, res) => {
+    const id = idDe(req.params.id);
+    const datos = ventaInput(req.body, hoy());
+    await liberarVencidos(pool);
+    await transaction(pool, client => vender(client, id, datos));
+    res.status(201).json(await piezaAdmin(pool, id));
+  });
+  app.get('/api/admin/ventas', async (req, res) => {
+    res.json(await ventasDelMes(pool, mesInput(req.query.mes, hoy().slice(0, 7))));
+  });
+  // Anular desde el historial: la pieza vuelve a estar disponible.
+  app.post('/api/admin/ventas/:id/anular', async (req, res) => {
+    const ventaId = idDe(req.params.id);
+    const piezaId = await transaction(pool, async client => {
+      const v = (await client.query('SELECT pieza_id FROM ventas WHERE id=$1 AND anulada_en IS NULL', [ventaId])).rows[0];
+      if (!v) throw new AppError('Esta venta ya estaba anulada. Recargue la página.', 409);
+      if (!v.pieza_id) {
+        await client.query('UPDATE ventas SET anulada_en=now() WHERE id=$1', [ventaId]);
+        await client.query('UPDATE movimientos_caja SET anulado_en=now() WHERE venta_id=$1', [ventaId]);
+        return null;
+      }
+      const p = (await client.query('SELECT estado FROM piezas WHERE id=$1 FOR UPDATE', [v.pieza_id])).rows[0];
+      await anularVenta(client, v.pieza_id);
+      if (p.estado === 'vendida') {
+        await client.query("UPDATE piezas SET estado='disponible', vendida_en=NULL, actualizada_en=now() WHERE id=$1", [v.pieza_id]);
+      }
+      return v.pieza_id;
+    });
+    res.json({ pieza: piezaId ? await piezaAdmin(pool, piezaId) : null });
+  });
+  app.get('/api/admin/caja', async (req, res) => res.json(await resumenCaja(pool)));
+  app.post('/api/admin/caja/movimientos', async (req, res) => {
+    const m = movimientoInput(req.body);
+    const { rows } = await pool.query('INSERT INTO movimientos_caja(tipo,cuenta,monto,motivo) VALUES($1,$2,$3,$4) RETURNING *', [m.tipo, m.cuenta, m.monto, m.motivo]);
+    res.status(201).json({ movimiento: rows[0], ...(await resumenCaja(pool)) });
+  });
+  // Solo se anulan a mano las entradas y salidas manuales; las de ventas se anulan con la venta.
+  app.post('/api/admin/caja/movimientos/:id/anular', async (req, res) => {
+    const r = await pool.query('UPDATE movimientos_caja SET anulado_en=now() WHERE id=$1 AND anulado_en IS NULL AND venta_id IS NULL AND arqueo_id IS NULL', [idDe(req.params.id)]);
+    if (!r.rowCount) throw new AppError('Este movimiento no se puede anular desde aquí.', 409);
+    res.json(await resumenCaja(pool));
+  });
+  app.post('/api/admin/caja/movimientos/:id/restaurar', async (req, res) => {
+    const r = await pool.query("UPDATE movimientos_caja SET anulado_en=NULL WHERE id=$1 AND anulado_en > now()-interval '15 minutes' AND venta_id IS NULL AND arqueo_id IS NULL", [idDe(req.params.id)]);
+    if (!r.rowCount) throw new AppError('Ya no se puede deshacer.', 409);
+    res.json(await resumenCaja(pool));
+  });
+  app.post('/api/admin/caja/arqueo', async (req, res) => {
+    const datos = arqueoInput(req.body);
+    const arqueo = await transaction(pool, client => arquear(client, datos));
+    res.status(201).json({ arqueo, ...(await resumenCaja(pool)) });
+  });
+
   app.post('/api/admin/fotos', express.raw({ type: () => true, limit: '12mb' }), async (req, res) => {
     res.status(201).json(await subirFoto(req.body));
   });
@@ -189,6 +246,7 @@ export function createApp(pool, { avisos = crearAvisos() } = {}) {
       if (!actual) throw new AppError('Pieza no encontrada.', 404);
       await client.query(`UPDATE piezas SET estado=$2, actualizada_en=now(),
         vendida_en = CASE WHEN $2='vendida' THEN COALESCE(vendida_en, now()) ELSE NULL END WHERE id=$1`, [id, nuevo]);
+      await sincronizarVenta(client, id, actual.estado, nuevo);
       await sincronizarApartado(client, id, actual.estado, nuevo);
     });
     res.json(await piezaAdmin(pool, id));

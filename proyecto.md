@@ -12,7 +12,7 @@
 | Fase 1: catálogo público y panel para subir piezas | **Hecha y publicada** |
 | Fase 2: apartados desde la tienda con vencimiento automático | **Hecha y publicada** |
 | Avisos de apartados: bandeja en el panel, push al celular y correo | **Publicado.** Correo por Brevo **probado en producción el 2026-12-06**. Falta confirmar el push en un celular real |
-| Fase 3: ventas y caja chica | Pendiente (diseño en la sección 12) |
+| Fase 3: ventas y caja chica | **Hecha y probada en local** (2026-12-06), sin commit ni push todavía |
 | Fase 4: reportes y ganancia | Pendiente |
 | Sitio en producción | https://creaciones-mile.onrender.com (panel en `/admin`) |
 | Repositorio | https://github.com/mespinoza86/creaciones_mile (rama `main`) |
@@ -21,7 +21,7 @@
 ### Próximos pasos, en orden (al 2026-12-05)
 1. **Usuario:** cargar `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en Render (copiadas de `.env.neon`). Luego, en el celular de la mamá: agregar el panel a la pantalla de inicio, campana → "Activar avisos en este celular" → "Enviar aviso de prueba". **Todavía no se confirmó** que el push llegue a un iPhone o Android real. Si falla, preguntar modelo y versión del celular y si abrió el panel desde el ícono de inicio.
 2. **Usuario:** pendientes operativos de la sección 13 (UptimeRobot, borrar piezas de prueba, cuenta de la mamá, enlace en Facebook).
-3. **Siguiente desarrollo: Fase 3, ventas y caja chica.** El diseño ya está acordado (sección 12). Es lo que el usuario pidió desde el principio.
+3. **Fase 3 (ventas y caja): hecha en local el 2026-12-06.** Falta que el usuario pida subirla y que la mamá la pruebe. Primer paso en producción: Caja → "Contar la caja" con el efectivo que tenga.
 4. **Confirmar el push en un celular real** y hacer un apartado de prueba completo. El correo por Brevo ya funciona.
 5. **Después:** Fase 4 y, opcionalmente, un dominio propio.
 
@@ -122,15 +122,18 @@ creaciones_mile/
 │  ├─ domain.js       Validaciones: texto, email, precio, teléfono, horas, piezaInput, apartadoInput
 │  ├─ images.js       Cloudinary (subida/borrado firmados) o carpeta local en desarrollo
 │  ├─ apartados.js    Lógica de apartados: apartar, liberar vencidos (con aviso), sincronizar con estado
+│  ├─ ventas.js       Fase 3: vender, anular, reactivar, historial del mes, saldos y conteo de caja
 │  └─ avisos.js       Texto de los avisos, envío por push (web-push) y por correo (Brevo, o Resend si hay dominio), sin lanzar errores
 ├─ db/
 │  ├─ 001-inicial.sql     usuarios, sesiones, piezas, fotos
 │  ├─ 002-apartados.sql   apartados (+ migra piezas que ya estaban "apartada")
-│  └─ 003-notificaciones.sql   notificaciones y suscripciones_push
+│  ├─ 003-notificaciones.sql   notificaciones y suscripciones_push
+│  └─ 004-ventas-caja.sql      ventas, arqueos y movimientos_caja
 ├─ public/
 │  ├─ index.html, catalogo.js   Tienda pública
 │  ├─ admin.html, admin.js      Panel de administración
 │  ├─ avisos.js                 Campana, bandeja, activar push en el celular, aviso de prueba
+│  ├─ ventas.js                 Fase 3: formulario de venta, sección Ventas (por mes) y sección Caja
 │  ├─ sw.js                     Service worker (alcance /admin): muestra los push y abre la pieza al tocarlos
 │  ├─ admin.webmanifest         Para instalar el panel en la pantalla de inicio (necesario para push en iPhone)
 │  ├─ icono-192.png, icono-512.png, apple-touch-icon.png   Íconos generados desde favicon.svg
@@ -344,7 +347,8 @@ Falta probar:
 - El correo con una clave real de Resend.
 - El push en un iPhone y un Android de verdad.
 
-### Fase 3: ventas y caja chica (pendiente)
+### Fase 3: ventas y caja chica (hecha el 2026-12-06; ver sección 15)
+Diseño original acordado, con los ajustes que se cuentan en la sección 15:
 Diseño acordado con el usuario:
 - Al tocar **Vendida ✓**, abrir un diálogo con **precio final** (prellenado con el precio de lista), **método de pago** (`efectivo | sinpe | transferencia | otro`) y **cliente** (prellenado si venía de un apartado).
 - Tabla `ventas`: `pieza_id`, `apartado_id?`, `precio_final`, `metodo_pago`, `cliente_nombre`, `cliente_telefono`, `fecha`, `nota`, `anulada_en?`. "Deshacer" o "Volver a disponible" debe **anular** la venta, no borrarla.
@@ -476,3 +480,51 @@ Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** p
     - El apartado activo sobre "Pulsera nativa" parece de un cliente real y no se tocó.
     - **`suscripciones_push` tiene 0 filas**: ningún celular completó "Activar avisos". Se le pidió revisar.
     - Se subieron los tres documentos, con la IP de la casa tapada.
+39. El usuario decidió dejar "Collar 2", porque es una pieza real con nombre de prueba. Se borraron de producción solo el apartado de prueba #2 y los avisos de prueba #1 y #3; quedan 43 piezas, 1 apartado activo y 1 aviso.
+40. **Fase 3 hecha en local** (detalle en la sección 15).
+    - Migración `004`, `server/ventas.js`, rutas, `public/ventas.js`, secciones Piezas, Ventas y Caja, y tres ventanas: vender, movimiento y contar.
+    - Pruebas: 12 unitarias y 5 de integración; una es nueva y cubre toda la fase.
+    - En el navegador (390 y 360 px), sin errores. Se corrigió un "false" suelto en la sección Caja.
+    - Sin commit ni push.
+
+---
+
+## 15. Fase 3: ventas y caja (2026-12-06)
+
+### Decisiones
+- **Tres métodos de pago:** efectivo (va a la **caja**), SINPE y transferencia (van al **banco**). Se quitó "otro" del diseño original para que la caja siempre cuadre y haya menos botones.
+- **Nada se borra:** ventas y movimientos tienen `anulada_en` y `anulado_en`. El saldo es la suma de los movimientos no anulados.
+- **La venta guarda `pieza_nombre` y `precio_lista`.** `pieza_id` usa ON DELETE SET NULL, así que borrar una pieza no borra su venta.
+- **Contar la caja** (tabla `arqueos`): guarda lo esperado, lo contado y la diferencia. Si hay diferencia, crea un movimiento de ajuste ("Ajuste: faltaba al contar" o "Ajuste: sobraba al contar") y el saldo pasa a ser lo contado. Sirve también para cargar el efectivo inicial. Se puede contar la caja o el banco.
+- **Ya no se puede pasar una pieza a "vendida" con PATCH** sin registrar la venta (error 400). La excepción es "Deshacer": si la venta se anuló hace menos de 15 minutos, se reactiva la misma.
+- **Las piezas vendidas antes de la Fase 3** no reciben ventas inventadas. Aparecen como "vendidas sin registrar" (en Ventas y en la pestaña Vendidas) con el botón "Registrar venta".
+- **Fecha de la venta:** por defecto, ahora. Para un día pasado se guarda el mediodía de ese día en Costa Rica. No se aceptan fechas futuras. Los meses se agrupan en la hora de Costa Rica (`ZONA_HORARIA`).
+
+### Tablas (migración 004)
+- **ventas:** `pieza_id` (SET NULL), `pieza_nombre`, `apartado_id`, `precio_lista`, `precio_final` (> 0), `metodo_pago`, `cliente_nombre`, `cliente_telefono`, `nota`, `fecha`, `creada_en`, `anulada_en`. Índice único: una venta vigente por pieza.
+- **movimientos_caja:** `tipo` (entrada o salida), `cuenta` (caja o banco), `monto` (> 0), `motivo`, `fecha`, `venta_id` (único si existe), `arqueo_id`, `creado_en`, `anulado_en`.
+- **arqueos:** `cuenta`, `esperado`, `contado` (≥ 0), `diferencia`, `nota`, `fecha`.
+
+### API (requiere sesión y CSRF)
+| Ruta | Qué hace |
+|---|---|
+| `POST /api/admin/piezas/:id/vender` | `{precio, metodo, nombre?, telefono?, nota?, fecha?}`. Responde la pieza con su `venta`. 409 si ya tiene una venta vigente. Toma el cliente del apartado si no se indica |
+| `GET /api/admin/ventas?mes=AAAA-MM` | `{mes, ventas[], total, cantidad, porMetodo, sinRegistrar[]}`. Sin `mes`, usa el actual |
+| `POST /api/admin/ventas/:id/anular` | Anula la venta y su dinero; la pieza vuelve a "disponible" |
+| `GET /api/admin/caja` | `{saldos:{caja,banco}, movimientos[60], ultimosConteos}` |
+| `POST /api/admin/caja/movimientos` | `{tipo, cuenta, monto, motivo}` |
+| `POST /api/admin/caja/movimientos/:id/anular` y `/restaurar` | Solo para movimientos manuales. `restaurar` funciona dentro de los 15 minutos |
+| `POST /api/admin/caja/arqueo` | `{cuenta, contado, nota?}` |
+| `GET /api/admin/piezas` | Ahora cada pieza trae también `venta` (la vigente, o `null`) |
+| `PATCH .../estado` | Al salir de "vendida", anula la venta. Al entrar a "vendida", solo reactiva una venta anulada hace menos de 15 minutos |
+
+### Panel
+- Debajo del encabezado hay tres botones grandes: **Piezas · Ventas · Caja**. El título cambia según la sección.
+- **"Vendida ✓"** abre "Registrar venta". El aviso posterior trae "Deshacer".
+- **Pestaña "Vendidas":** muestra "Vendida en ₡X · método · fecha" y el cliente, o el botón "Registrar venta" si falta.
+- **Ventas:** selector de mes (‹ ›), total del mes, desglose por método, "vendidas sin registrar" y la lista de ventas con "Anular venta".
+- **Caja:**
+  - "Debe haber en caja" en verde, el último conteo y el saldo del banco;
+  - botones "+ Entrada", "− Salida" (con sugerencias de motivo) y "Contar la caja";
+  - los últimos 60 movimientos (los manuales se anulan con ✕);
+  - si no hay movimientos, una nota explica que se empieza contando la caja.

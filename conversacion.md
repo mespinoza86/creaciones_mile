@@ -1468,3 +1468,56 @@ Subí los tres documentos a GitHub: `CLAUDE.md`, `proyecto.md` y `conversacion.m
 Algo más: dijiste que los avisos ya están activados en el celular de tu mamá, pero en la base hay **0 celulares registrados para notificaciones**. O sea, nadie ha completado "Activar avisos en este celular". En el celular, al tocar la campana debe decir **"✓ Este celular recibe un aviso cuando alguien aparta"**. Si dice otra cosa, cuéntame qué dice. En iPhone tiene que abrirse desde el ícono de la pantalla de inicio, no desde Safari.
 
 ¿Qué hago con "Collar 2": la borro o la dejo?
+
+(Aviso del temporizador) Render ya terminó de publicar el arreglo del idioma (`75b8635`), y la página responde normal. Si quieres comprobarlo, toca otra vez "Enviar aviso de prueba": el correo ya no debería decir "Parece que este mensaje está en inglés". Sigue pendiente tu respuesta sobre "Collar 2".
+
+## Usuario
+
+deja collar 2 mejor, y demole a la fase 3
+
+## Claude
+
+(avance) Listo: "Collar 2" se queda. Como acordamos para ese caso, solo borro de producción lo que fue de prueba: tu apartado de prueba ("Marco", ya cancelado) y los dos avisos de prueba. El apartado activo de "Pulsera nativa" no lo toco.
+
+(avance) Limpieza hecha: quedan las 43 piezas, el apartado activo y su aviso. Ahora la Fase 3. Sigo el diseño que acordamos en `proyecto.md`, con cuatro ajustes:
+- Tres métodos de pago: efectivo, SINPE y transferencia. Quité "otro" para que tu mamá tenga menos botones y la caja siempre cuadre.
+- El conteo de caja corrige el saldo. Si tu mamá cuenta y faltan o sobran ₡X, queda un ajuste registrado y el saldo pasa a ser lo que contó. Eso también sirve para cargar el dinero que ya tiene en caja el primer día.
+- La venta guarda el nombre de la pieza. Si algún día se borra la pieza, el historial de ventas no se pierde.
+- Las ventas no se borran, se anulan. "Deshacer" o "Volver a disponible" anulan la venta y su entrada de dinero.
+
+(avance) Migración, validaciones, lógica de ventas y caja, rutas y pruebas. El servidor pasa todas las pruebas, incluida la nueva que recorre toda la Fase 3.
+
+(avance) Pantallas: Piezas, Ventas y Caja, más las ventanas de registrar venta, entrada o salida y contar la caja. Probado en el navegador como celular: todo funciona y sin errores. Corregí un "false" suelto que aparecía en Caja.
+
+La **Fase 3 está lista y probada en tu compu**, pero todavía no la subí.
+
+En producción solo borré lo de prueba: tu apartado de prueba de "Collar 2" y los dos avisos de prueba. "Collar 2" y el apartado activo de "Pulsera nativa" siguen igual.
+
+### Cómo funciona
+Debajo del título ahora hay tres botones grandes: **Piezas · Ventas · Caja**.
+
+**Vender** (en Piezas):
+- **"Vendida ✓"** abre "Registrar venta". Trae el precio de lista para cambiarlo si hubo descuento, **¿Cómo pagó?** (Efectivo, SINPE o Transferencia), el cliente (se llena solo si venía de un apartado), la fecha y una nota.
+- En la pestaña **Vendidas** se ve "Vendida en ₡15 000 · Efectivo · 6 dic" y el nombre del cliente.
+- Si se equivoca, tiene **Deshacer**, o **Volver a disponible**. La venta se anula, no se borra, y su dinero sale de la caja.
+
+**Ventas:**
+- Muestra el mes (con ‹ › para cambiar), el **total vendido**, cuántas piezas y cuánto fue por efectivo, SINPE y transferencia.
+- Cada venta muestra el precio final, el de lista tachado si hubo descuento, el método, la fecha y el cliente, con **"Anular venta"**.
+
+**Caja:**
+- **"Debe haber en caja"** en grande, el **banco** aparte y cuándo se contó la caja por última vez.
+- **+ Entrada** y **− Salida**, con sugerencias como Materiales, Envío o Retiro.
+- **Contar la caja:** tu mamá escribe cuánto contó y la app le dice "¡Cuadra! ✓" o "Faltaban ₡X". El saldo queda en lo que contó.
+- La lista de movimientos. Los que ella anotó a mano se pueden anular con ✕.
+
+### El primer día
+En **Caja**, tu mamá toca **"Contar la caja"** y escribe cuánto efectivo tiene. Desde ahí, las ventas en efectivo se suman solas.
+
+### Lo que comprobé
+- 12 pruebas de validación y 5 del servidor; una nueva recorre todo: vender con descuento, por SINPE con apartado, deshacer, ventas de días pasados, historial por mes, anular, entradas, salidas y conteos.
+- En el navegador, a 390 y 360 px de ancho, sin errores.
+
+Desde ahora "Vendida ✓" pide registrar la venta: ya no marca la pieza de un toque. Si tu mamá prefería el toque rápido, el formulario se puede simplificar.
+
+¿Lo subo? Al publicarlo, Render crea solas las tablas nuevas en Neon. No toca las piezas ni los apartados que ya existen.

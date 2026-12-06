@@ -107,7 +107,9 @@ test('flujo completo: ingresar, subir fotos, publicar, editar, vender y eliminar
   assert.ok((await readdir(uploads)).includes(f2.public_id.slice(6)));
 
   // Vendida: sale del catálogo público pero su enlace sigue mostrando que se vendió
-  const vendida = await api(`/api/admin/piezas/${id}/estado`, { method: 'PATCH', json: { estado: 'vendida' } });
+  // Marcar vendida sin registrar la venta no se permite
+  assert.equal((await api(`/api/admin/piezas/${id}/estado`, { method: 'PATCH', json: { estado: 'vendida' } })).status, 400);
+  const vendida = await api(`/api/admin/piezas/${id}/vender`, { method: 'POST', json: { precio: 14000, metodo: 'efectivo' } });
   assert.equal(vendida.data.estado, 'vendida');
   assert.ok(vendida.data.vendida_en);
   assert.equal((await api('/api/piezas')).data.length, 0);
@@ -168,7 +170,8 @@ test('apartados: cliente aparta, solo uno gana, vence solo y el panel lo gestion
 
   // Vendida cierra el apartado; deshacer lo recupera con los mismos datos
   const apartadoId = enPanel.apartado.id;
-  await api(`/api/admin/piezas/${p.id}/estado`, { method: 'PATCH', json: { estado: 'vendida' } });
+  const venta = await api(`/api/admin/piezas/${p.id}/vender`, { method: 'POST', json: { precio: 10000, metodo: 'sinpe' } });
+  assert.equal(venta.data.venta.cliente_nombre, enPanel.apartado.nombre, 'el cliente del apartado pasa a la venta');
   assert.equal((await pool.query('SELECT estado FROM apartados WHERE id=$1', [apartadoId])).rows[0].estado, 'completado');
   const deshecha = await api(`/api/admin/piezas/${p.id}/estado`, { method: 'PATCH', json: { estado: 'apartada' } });
   assert.equal(deshecha.data.apartado.id, apartadoId);
@@ -188,7 +191,7 @@ test('apartados: cliente aparta, solo uno gana, vence solo y el panel lo gestion
   assert.equal((await pool.query('SELECT estado FROM apartados WHERE id=$1', [manual.data.apartado.id])).rows[0].estado, 'vencido');
 
   // No se puede apartar una pieza vendida ni una oculta
-  await api(`/api/admin/piezas/${p.id}/estado`, { method: 'PATCH', json: { estado: 'vendida' } });
+  await api(`/api/admin/piezas/${p.id}/vender`, { method: 'POST', json: { precio: 10000, metodo: 'efectivo' } });
   assert.equal((await publicoApi(`/api/piezas/${p.id}/apartar`, { method: 'POST', json: { nombre: 'Ana', telefono: '88888888' } })).status, 409);
   await api(`/api/admin/piezas/${p.id}/estado`, { method: 'PATCH', json: { estado: 'oculta' } });
   assert.equal((await publicoApi(`/api/piezas/${p.id}/apartar`, { method: 'POST', json: { nombre: 'Ana', telefono: '88888888' } })).status, 404);
@@ -270,6 +273,103 @@ test('avisos: un apartado web llega a la bandeja, al celular y al correo', async
 
   // Sin sesión no se ve la bandeja
   assert.equal((await publicoApi('/api/admin/notificaciones')).status, 401);
+});
+
+test('ventas y caja: vender, deshacer, historial, entradas, salidas y conteo', async () => {
+  await ingresar();
+  const caja = async () => (await api('/api/admin/caja')).data;
+  const saldoInicial = (await caja()).saldos;
+
+  // Venta en efectivo con descuento: entra a la caja
+  const a = await nuevaPieza('Collar ámbar');
+  assert.equal((await api(`/api/admin/piezas/${a.id}/vender`, { method: 'POST', json: { precio: 10000, metodo: 'cheque' } })).status, 400);
+  const va = await api(`/api/admin/piezas/${a.id}/vender`, { method: 'POST', json: { precio: '8.500', metodo: 'efectivo', nombre: 'Lucía', nota: 'Descuento por cliente frecuente' } });
+  assert.equal(va.status, 201);
+  assert.equal(va.data.estado, 'vendida');
+  assert.deepEqual([va.data.venta.precio_lista, va.data.venta.precio_final, va.data.venta.cliente_nombre], [10000, 8500, 'Lucía']);
+  assert.equal((await api(`/api/admin/piezas/${a.id}/vender`, { method: 'POST', json: { precio: 1, metodo: 'efectivo' } })).status, 409, 'no se vende dos veces');
+  assert.equal((await caja()).saldos.caja, saldoInicial.caja + 8500);
+
+  // Venta por SINPE de una pieza apartada: entra al banco y cierra el apartado
+  const b = await nuevaPieza('Pulsera jade');
+  await publicoApi(`/api/piezas/${b.id}/apartar`, { method: 'POST', json: { nombre: 'Rosa', telefono: '7000 1111' } });
+  const vb = await api(`/api/admin/piezas/${b.id}/vender`, { method: 'POST', json: { precio: 10000, metodo: 'sinpe' } });
+  assert.equal(vb.data.venta.cliente_nombre, 'Rosa');
+  assert.equal(vb.data.venta.cliente_telefono, '70001111');
+  assert.equal(vb.data.apartado, null);
+  let estado = await caja();
+  assert.equal(estado.saldos.banco, saldoInicial.banco + 10000);
+  assert.match(estado.movimientos[0].motivo, /^Venta #\d{3} Pulsera jade$/);
+
+  // "Volver a disponible" anula la venta y su dinero; "Deshacer" la recupera igual
+  await api(`/api/admin/piezas/${a.id}/estado`, { method: 'PATCH', json: { estado: 'disponible' } });
+  assert.equal((await caja()).saldos.caja, saldoInicial.caja);
+  const recuperada = await api(`/api/admin/piezas/${a.id}/estado`, { method: 'PATCH', json: { estado: 'vendida' } });
+  assert.equal(recuperada.status, 200);
+  assert.equal(recuperada.data.venta.id, va.data.venta.id);
+  assert.equal((await caja()).saldos.caja, saldoInicial.caja + 8500);
+
+  // Venta de un día anterior (por ejemplo, una que se olvidó anotar)
+  const c = await nuevaPieza('Aretes luna');
+  assert.equal((await api(`/api/admin/piezas/${c.id}/vender`, { method: 'POST', json: { precio: 5000, metodo: 'transferencia', fecha: '2099-01-01' } })).status, 400, 'fecha futura');
+  const vc = await api(`/api/admin/piezas/${c.id}/vender`, { method: 'POST', json: { precio: 5000, metodo: 'transferencia', fecha: '2026-01-15' } });
+  assert.equal(vc.status, 201);
+
+  // Historial del mes, con totales por método
+  const mesActual = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Costa_Rica', year: 'numeric', month: '2-digit' }).format(new Date());
+  let ventas = (await api('/api/admin/ventas')).data;
+  assert.equal(ventas.mes, mesActual);
+  const ids = ventas.ventas.map(v => v.id);
+  assert.ok(ids.includes(va.data.venta.id) && ids.includes(vb.data.venta.id) && !ids.includes(vc.data.venta.id));
+  assert.ok(ventas.porMetodo.efectivo >= 8500 && ventas.porMetodo.sinpe >= 10000);
+  assert.equal(ventas.total, ventas.ventas.reduce((s, v) => s + v.precio_final, 0));
+  ventas = (await api('/api/admin/ventas?mes=2026-01')).data;
+  assert.deepEqual(ventas.ventas.map(v => v.id), [vc.data.venta.id]);
+  assert.deepEqual(ventas.porMetodo, { efectivo: 0, sinpe: 0, transferencia: 5000 });
+  assert.equal((await api('/api/admin/ventas?mes=2026-13')).status, 400);
+
+  // Una pieza vendida antes de la Fase 3 aparece "sin registrar" y se puede registrar después
+  const d = await nuevaPieza('Collar viejo');
+  await pool.query("UPDATE piezas SET estado='vendida', vendida_en=now() WHERE id=$1", [d.id]);
+  assert.ok((await api('/api/admin/ventas')).data.sinRegistrar.some(x => x.id === d.id));
+  assert.equal((await api(`/api/admin/piezas/${d.id}/vender`, { method: 'POST', json: { precio: 9000, metodo: 'efectivo' } })).status, 201);
+  assert.ok(!(await api('/api/admin/ventas')).data.sinRegistrar.some(x => x.id === d.id));
+
+  // Anular desde el historial: la pieza vuelve a la tienda
+  const anulada = await api(`/api/admin/ventas/${vb.data.venta.id}/anular`, { method: 'POST' });
+  assert.equal(anulada.data.pieza.estado, 'disponible');
+  assert.equal((await api(`/api/admin/ventas/${vb.data.venta.id}/anular`, { method: 'POST' })).status, 409);
+  assert.equal((await caja()).saldos.banco, saldoInicial.banco + 5000);
+
+  // Entradas y salidas manuales; anular y deshacer
+  assert.equal((await api('/api/admin/caja/movimientos', { method: 'POST', json: { tipo: 'salida', cuenta: 'caja', monto: 0, motivo: 'x' } })).status, 400);
+  assert.equal((await api('/api/admin/caja/movimientos', { method: 'POST', json: { tipo: 'salida', cuenta: 'caja', monto: 2000, motivo: '' } })).status, 400);
+  const salida = await api('/api/admin/caja/movimientos', { method: 'POST', json: { tipo: 'salida', cuenta: 'caja', monto: '2 000', motivo: 'Materiales: hilo y cierres' } });
+  assert.equal(salida.status, 201);
+  const antesDeAnular = salida.data.saldos.caja;
+  assert.equal((await api(`/api/admin/caja/movimientos/${salida.data.movimiento.id}/anular`, { method: 'POST' })).data.saldos.caja, antesDeAnular + 2000);
+  assert.equal((await api(`/api/admin/caja/movimientos/${salida.data.movimiento.id}/restaurar`, { method: 'POST' })).data.saldos.caja, antesDeAnular);
+  const deVenta = (await caja()).movimientos.find(m => m.venta_id);
+  assert.equal((await api(`/api/admin/caja/movimientos/${deVenta.id}/anular`, { method: 'POST' })).status, 409, 'el dinero de una venta se anula con la venta');
+
+  // Conteo: faltan ₡500; el saldo pasa a ser lo contado
+  const esperado = (await caja()).saldos.caja;
+  const conteo = await api('/api/admin/caja/arqueo', { method: 'POST', json: { cuenta: 'caja', contado: esperado - 500 } });
+  assert.equal(conteo.status, 201);
+  assert.deepEqual([conteo.data.arqueo.esperado, conteo.data.arqueo.diferencia], [esperado, -500]);
+  assert.equal(conteo.data.saldos.caja, esperado - 500);
+  assert.equal(conteo.data.movimientos[0].motivo, 'Ajuste: faltaba al contar');
+  assert.equal(conteo.data.ultimosConteos.caja.diferencia, -500);
+  const cuadra = await api('/api/admin/caja/arqueo', { method: 'POST', json: { cuenta: 'caja', contado: esperado - 500 } });
+  assert.equal(cuadra.data.arqueo.diferencia, 0);
+  assert.equal(cuadra.data.movimientos[0].motivo, 'Ajuste: faltaba al contar', 'si cuadra no hay ajuste nuevo');
+
+  // Borrar una pieza vendida conserva la venta con su nombre
+  await api(`/api/admin/piezas/${d.id}`, { method: 'DELETE' });
+  const historial = (await pool.query("SELECT pieza_id, pieza_nombre FROM ventas WHERE pieza_nombre='Collar viejo'")).rows[0];
+  assert.deepEqual(historial, { pieza_id: null, pieza_nombre: 'Collar viejo' });
+
+  assert.equal((await publicoApi('/api/admin/caja')).status, 401);
 });
 
 test('salud responde sin base de datos y config expone categorías', async () => {

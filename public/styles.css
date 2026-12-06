@@ -195,3 +195,39 @@ body:has(#panel:not(.oculto)) .aviso { bottom: 92px; }
   .barra .enlaces .boton { padding: .4em .8em; }
   .barra .enlaces .campana { width: 40px; }
 }
+
+/* Fase 3: secciones, ventas y caja */
+.secciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin: 4px 0 12px; border-radius: 999px; background: var(--linea); }
+.secciones button { min-height: 46px; border: 0; border-radius: 999px; background: transparent; font-weight: 600; font-size: 1rem; color: var(--tinta); }
+.secciones button[aria-pressed="true"] { background: var(--tarjeta); box-shadow: 0 1px 3px rgb(58 42 33 / .15); }
+.etiqueta { color: var(--suave); font-size: .9rem; }
+.grande { font-family: var(--serif); font-size: 2rem; font-weight: 500; line-height: 1.2; }
+.subtitulo { font-family: var(--serif); font-weight: 500; font-size: 1.2rem; margin: 22px 0 10px; }
+.mes { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.mes h2 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 1.3rem; text-align: center; }
+.mes .boton { width: 48px; padding: 0; font-size: 1.4rem; }
+.resumen { display: grid; gap: 2px; padding: 16px; margin-bottom: 14px; border-radius: var(--radio); background: var(--tarjeta); box-shadow: 0 1px 2px rgb(58 42 33 / .06); }
+.por-metodo { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--linea); font-size: .92rem; }
+.sin-registrar { padding: 14px; margin-bottom: 14px; border-radius: var(--radio); background: #f4e7da; }
+.sin-registrar h3 { margin: 0; font-size: 1rem; }
+.sin-registrar > p { margin: 4px 0 10px; font-size: .92rem; }
+.item.compacto { grid-template-columns: 60px 1fr; }
+.item.compacto img { width: 60px; height: 75px; }
+.item .datos s { color: var(--suave); margin-left: .3em; }
+.cliente.vendida { background: #eaf4ec; }
+.saldos { display: grid; gap: 10px; }
+.saldo { display: grid; gap: 2px; padding: 16px; border-radius: var(--radio); background: var(--tarjeta); box-shadow: 0 1px 2px rgb(58 42 33 / .06); }
+.saldo.caja .grande { color: var(--verde); font-size: 2.3rem; }
+.saldo small { color: var(--suave); }
+.acciones-caja { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.acciones-caja .ancho { grid-column: 1 / -1; }
+.movimientos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.movimiento { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--tarjeta); }
+.detalle-mov { display: grid; min-width: 0; }
+.detalle-mov .motivo { overflow-wrap: anywhere; }
+.detalle-mov small { color: var(--suave); }
+.movimiento .monto { white-space: nowrap; }
+.movimiento.entrada .monto { color: var(--verde); }
+.movimiento.salida .monto { color: var(--rojo); }
+.movimiento .quitar { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--linea); color: var(--suave); }
+.sugerencias { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -8px; }

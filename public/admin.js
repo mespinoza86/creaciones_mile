@@ -1,10 +1,12 @@
 import { $, el, foto, dinero, codigo, api, aviso, enlacePieza } from './comun.js';
 import { iniciarAvisos, detenerAvisos, refrescarAvisos } from './avisos.js';
+import { iniciarVentas, abrirVender, mostrarVentas, mostrarCaja } from './ventas.js';
 
 let csrf = null;
 let config = { categorias: [], moneda: 'CRC' };
 let piezas = [];
 let pestana = 'disponible';
+const TITULOS = { piezas: 'Mis piezas', ventas: 'Ventas', caja: 'Caja' };
 
 const PESTANAS = [
   { id: 'disponible', nombre: 'Disponibles' },
@@ -28,7 +30,8 @@ async function iniciar() {
   try {
     const [cfg, estado] = await Promise.all([api('/api/config'), api('/api/auth/estado')]);
     config = cfg;
-    $('#simbolo').textContent = dinero(0, config.moneda).replace(/[\d\s.,]/g, '') || '₡';
+    const simbolo = dinero(0, config.moneda).replace(/[\d\s.,]/g, '') || '₡';
+    document.querySelectorAll('#simbolo, .simbolo').forEach(x => { x.textContent = simbolo; });
     if (estado.usuario) { csrf = estado.csrf; await mostrarPanel(); } else mostrarIngreso();
   } catch { document.body.replaceChildren(el('p', { class: 'mensaje', text: 'No se pudo conectar. Revise el internet y recargue la página.' })); }
 }
@@ -65,8 +68,10 @@ $('#salir').addEventListener('click', async () => {
 async function mostrarPanel() {
   $('#ingreso').classList.add('oculto');
   $('#panel').classList.remove('oculto');
+  mostrarSeccion('piezas');
   await cargar();
   iniciarAvisos({ pedir, alAbrirPieza: irAPieza, alLlegarNuevos: cargar });
+  iniciarVentas({ pedir, config, alVender: vendida, alCambiarPieza: reemplazar });
   // Al tocar una notificación con el panel cerrado, se abre /admin?ver=ID.
   const ver = Number(new URLSearchParams(location.search).get('ver'));
   if (ver) { history.replaceState(null, '', '/admin'); irAPieza(ver, { recargar: false }); }
@@ -74,6 +79,7 @@ async function mostrarPanel() {
 
 // Lleva a la pestaña donde está la pieza y la resalta.
 async function irAPieza(id, { recargar = true } = {}) {
+  mostrarSeccion('piezas');
   if (recargar) await cargar();
   const p = piezas.find(x => x.id === id);
   if (!p) { aviso('Esa pieza ya no existe.', { error: true }); return; }
@@ -82,6 +88,25 @@ async function irAPieza(id, { recargar = true } = {}) {
   const item = $(`#lista [data-id="${id}"]`);
   item?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   item?.classList.add('resaltada');
+}
+
+// ---------- Secciones: Piezas, Ventas y Caja ----------
+function mostrarSeccion(nueva) {
+  $('#titulo-seccion').textContent = TITULOS[nueva];
+  document.querySelectorAll('[data-seccion]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.seccion === nueva)));
+  for (const id of ['piezas', 'ventas', 'caja']) $('#vista-' + id).classList.toggle('oculto', id !== nueva);
+  if (nueva === 'ventas') mostrarVentas();
+  if (nueva === 'caja') mostrarCaja();
+}
+const seccionActual = () => document.querySelector('[data-seccion][aria-pressed="true"]')?.dataset.seccion ?? 'piezas';
+document.querySelectorAll('[data-seccion]').forEach(b => b.addEventListener('click', () => { mostrarSeccion(b.dataset.seccion); scrollTo(0, 0); }));
+
+const reemplazar = actualizada => { piezas = piezas.map(x => (x.id === actualizada.id ? actualizada : x)); pintar(); };
+// Después de registrar una venta: aviso con "Deshacer" (salvo si ya estaba vendida sin registrar).
+function vendida(actualizada, anterior) {
+  reemplazar(actualizada);
+  const texto = 'Venta registrada: ' + actualizada.nombre + ' · ' + dinero(actualizada.venta.precio_final, config.moneda);
+  aviso(texto, anterior === 'vendida' ? {} : { accion: 'Deshacer', alHacer: () => cambiarEstado(actualizada, anterior, { deshacer: false }) });
 }
 
 async function cargar() {
@@ -103,14 +128,14 @@ function pintar() {
 function itemPieza(p) {
   const b = (texto, accion, clase = '') => el('button', { type: 'button', class: `boton ${clase}`, text: texto, onclick: accion });
   const acciones = {
-    disponible: [b('Vendida ✓', () => cambiarEstado(p, 'vendida'), 'primario'), b('Apartar', () => abrirApartar(p)), b('Editar', () => abrirEditor(p)), b('Copiar enlace', () => copiar(p))],
+    disponible: [b('Vendida ✓', () => abrirVender(p), 'primario'), b('Apartar', () => abrirApartar(p)), b('Editar', () => abrirEditor(p)), b('Copiar enlace', () => copiar(p))],
     apartada: [
-      b('Vendida ✓', () => cambiarEstado(p, 'vendida'), 'primario'),
+      b('Vendida ✓', () => abrirVender(p), 'primario'),
       p.apartado?.telefono && el('a', { class: 'boton whatsapp', href: whatsappCliente(p), target: '_blank', rel: 'noopener', text: 'Escribirle' }),
       p.apartado && b('+1 día', () => extender(p)),
       b('Liberar', () => cambiarEstado(p, 'disponible')),
       b('Editar', () => abrirEditor(p))],
-    vendida: [b('Volver a disponible', () => cambiarEstado(p, 'disponible')), b('Editar', () => abrirEditor(p))],
+    vendida: [!p.venta && b('Registrar venta', () => abrirVender(p), 'primario'), b('Volver a disponible', () => cambiarEstado(p, 'disponible')), b('Editar', () => abrirEditor(p))],
     oculta: [b('Mostrar en la tienda', () => cambiarEstado(p, 'disponible'), 'primario'), b('Editar', () => abrirEditor(p))]
   }[p.estado];
   const nombreCategoria = config.categorias.find(c => c.id === p.categoria)?.nombre ?? p.categoria;
@@ -120,7 +145,17 @@ function itemPieza(p) {
       el('h3', { text: p.nombre }),
       el('p', { class: 'datos' }, el('b', { text: dinero(p.precio, config.moneda) }), ` · ${nombreCategoria} · ${codigo(p.id)}`),
       p.estado === 'apartada' && p.apartado && datosCliente(p.apartado),
+      p.estado === 'vendida' && datosVenta(p.venta),
       el('div', { class: 'botones' }, acciones)));
+}
+
+function datosVenta(v) {
+  if (!v) return el('div', { class: 'cliente' }, el('span', { text: 'Venta sin registrar: toque "Registrar venta" para anotar cuánto y cómo le pagaron.' }));
+  const metodo = config.metodosPago.find(m => m.id === v.metodo_pago)?.nombre ?? v.metodo_pago;
+  const fecha = new Intl.DateTimeFormat('es-CR', { day: 'numeric', month: 'short' }).format(new Date(v.fecha));
+  return el('div', { class: 'cliente vendida' },
+    el('b', { text: 'Vendida en ' + dinero(v.precio_final, config.moneda) + ' · ' + metodo + ' · ' + fecha }),
+    (v.cliente_nombre || v.cliente_telefono) && el('span', { text: [v.cliente_nombre, v.cliente_telefono && telefonoVisible(v.cliente_telefono)].filter(Boolean).join(' · ') }));
 }
 
 // ---------- Apartados ----------
@@ -188,7 +223,10 @@ formApartar.addEventListener('submit', async e => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !csrf) return;
   refrescarAvisos();
-  if (!$('#editor').open && !dialogoApartar.open) cargar();
+  if (document.querySelector('dialog[open]')) return;
+  cargar();
+  if (seccionActual() === 'ventas') mostrarVentas();
+  if (seccionActual() === 'caja') mostrarCaja();
 });
 
 const MENSAJES = { vendida: 'Marcada como vendida', apartada: 'Marcada como apartada', disponible: 'Visible en la tienda', oculta: 'Oculta de la tienda' };

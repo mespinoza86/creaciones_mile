@@ -61,6 +61,60 @@ export function apartadoInput(body, { publico }) {
   };
 }
 
+// ---------- Ventas y caja ----------
+export const METODOS_PAGO = [
+  { id: 'efectivo', nombre: 'Efectivo', cuenta: 'caja' },
+  { id: 'sinpe', nombre: 'SINPE', cuenta: 'banco' },
+  { id: 'transferencia', nombre: 'Transferencia', cuenta: 'banco' }
+];
+export const CUENTAS = ['caja', 'banco'];
+
+// Monto en colones enteros. Con { cero: true } acepta 0 (por ejemplo, una caja vacía al contar).
+export function monto(value, label = 'Monto', { cero = false } = {}) {
+  const limpio = String(value ?? '').replace(/[\s.,]/g, '');
+  if (!/^\d{1,9}$/.test(limpio) || (!cero && Number(limpio) === 0)) throw new AppError(`${label}: indique un monto${cero ? '' : ' mayor que cero'}, sin decimales.`);
+  return Number(limpio);
+}
+
+// Día de la venta (AAAA-MM-DD). Vacío = ahora. No se aceptan fechas futuras.
+export function dia(value, hoy) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T12:00:00Z`))) throw new AppError('Fecha inválida.');
+  if (value > hoy) throw new AppError('La fecha no puede ser futura.');
+  return value === hoy ? null : value;
+}
+
+export function ventaInput(body, hoy) {
+  const metodo = body?.metodo;
+  if (!METODOS_PAGO.some(m => m.id === metodo)) throw new AppError('Elija cómo pagó: efectivo, SINPE o transferencia.');
+  return {
+    precio: monto(body?.precio, 'Precio final'),
+    metodo,
+    nombre: texto(body?.nombre, 'Nombre', { optional: true, max: 80 }),
+    telefono: telefono(body?.telefono, { optional: true }),
+    nota: texto(body?.nota, 'Nota', { optional: true, max: 300 }),
+    dia: dia(body?.fecha, hoy)
+  };
+}
+
+export function movimientoInput(body) {
+  if (!['entrada', 'salida'].includes(body?.tipo)) throw new AppError('Tipo de movimiento inválido.');
+  if (!CUENTAS.includes(body?.cuenta)) throw new AppError('Elija si es de la caja o del banco.');
+  return { tipo: body.tipo, cuenta: body.cuenta, monto: monto(body?.monto), motivo: texto(body?.motivo, 'Motivo', { max: 120 }) };
+}
+
+export function arqueoInput(body) {
+  if (!CUENTAS.includes(body?.cuenta)) throw new AppError('Elija si contó la caja o el banco.');
+  return { cuenta: body.cuenta, contado: monto(body?.contado, 'Lo que contó', { cero: true }), nota: texto(body?.nota, 'Nota', { optional: true, max: 300 }) };
+}
+
+// Mes del historial (AAAA-MM).
+export function mes(value, actual) {
+  if (value === undefined || value === '') return actual;
+  if (typeof value !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) throw new AppError('Mes inválido.');
+  return value;
+}
+
 // Suscripción push que entrega el navegador (PushSubscription.toJSON()).
 export function suscripcionInput(body) {
   const endpoint = body?.endpoint;

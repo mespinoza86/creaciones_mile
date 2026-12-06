@@ -21,7 +21,7 @@ Producción: https://creaciones-mile.onrender.com (panel en `/admin`). Repositor
 
 ## Reglas del proyecto
 - `.env` = base **local**; `.env.neon` = **producción** (Neon, Cloudinary y claves VAPID). Nunca poner Neon en `.env`.
-- Los cambios de esquema van en **migraciones nuevas numeradas** en `db/` (la última es `003`). No se editan las ya aplicadas. Se aplican solas al desplegar.
+- Los cambios de esquema van en **migraciones nuevas numeradas** en `db/` (la última es `004`). No se editan las ya aplicadas. Se aplican solas al desplegar.
 - Correr `npm test` y `npm run test:integration` antes de subir.
 - Antes de cada commit, buscar secretos: `git grep --cached -nE "neon\.tech|cloudinary://[0-9]|npg_"`. Solo deben aparecer las líneas que documentan esta misma búsqueda y las URLs de ejemplo de `conversacion.md` (`ep-xxxx…neon.tech`, `cloudinary://123456789012345:…`), que son texto de relleno.
 - Agregar los archivos al commit por nombre, no con `git add -A`, para no subir `.env*` ni archivos sueltos por error.

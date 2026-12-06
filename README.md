@@ -86,3 +86,14 @@ Cuando un cliente aparta desde la tienda, la administradora se entera por tres v
 - `RESEND_API_KEY` queda como alternativa para cuando haya dominio propio. Sin dominio, Resend solo entrega al dueño de la cuenta. Si hay `BREVO_API_KEY`, se usa Brevo.
 - "Enviar aviso de prueba", dentro de la campana, prueba los dos canales y dice a cuántos celulares y correos llegó.
 - Los apartados hechos desde el panel no generan aviso, porque los hizo la misma administradora.
+
+## Ventas y caja (Fase 3)
+
+- **Registrar una venta:** "Vendida ✓" abre un formulario con el precio final (prellenado con el de lista), el método de pago (efectivo, SINPE o transferencia), el cliente (prellenado si venía de un apartado), la fecha y una nota. En **una sola transacción** se guardan la venta, la entrada de dinero, el estado "vendida" de la pieza y el cierre del apartado.
+- **Cuentas:** las ventas en efectivo entran a la **caja**; las de SINPE o transferencia, al **banco**. El saldo de cada cuenta es la suma de sus movimientos no anulados.
+- **Nada se borra, todo se anula:** "Volver a disponible", "Deshacer" o "Anular venta" anulan la venta y su dinero. "Deshacer" dentro de 15 minutos recupera la misma venta.
+- **Entradas y salidas manuales** (materiales, envíos, retiros…), que se pueden anular con ✕.
+- **Contar la caja (arqueo):** se guarda lo esperado y lo contado. Si hay diferencia, se anota un ajuste y el saldo pasa a ser lo contado. El primer conteo sirve para cargar el efectivo inicial.
+- **Historial por mes**, con el total y el desglose por método.
+- Las piezas marcadas como vendidas antes de la Fase 3 aparecen como "vendidas sin registrar": se puede completar su venta.
+- Una pieza ya no se puede pasar a "vendida" sin registrar la venta, salvo para deshacer una venta recién anulada.

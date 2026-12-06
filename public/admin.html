@@ -24,7 +24,7 @@
 
   <div class="admin oculto" id="panel">
     <header class="barra">
-      <h1>Mis piezas</h1>
+      <h1 id="titulo-seccion">Mis piezas</h1>
       <div class="enlaces">
         <button type="button" class="boton campana" id="campana" aria-label="Avisos">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>
@@ -35,11 +35,113 @@
       </div>
     </header>
     <button type="button" class="nuevos oculto" id="nuevos"></button>
-    <div class="pestanas" id="pestanas"></div>
-    <p class="mensaje oculto" id="vacio"></p>
-    <ul class="lista" id="lista"></ul>
-    <button type="button" class="boton primario nueva" id="nueva">+ Nueva pieza</button>
+    <nav class="secciones" aria-label="Secciones">
+      <button type="button" data-seccion="piezas" aria-pressed="true">Piezas</button>
+      <button type="button" data-seccion="ventas" aria-pressed="false">Ventas</button>
+      <button type="button" data-seccion="caja" aria-pressed="false">Caja</button>
+    </nav>
+
+    <section id="vista-piezas">
+      <div class="pestanas" id="pestanas"></div>
+      <p class="mensaje oculto" id="vacio"></p>
+      <ul class="lista" id="lista"></ul>
+      <button type="button" class="boton primario nueva" id="nueva">+ Nueva pieza</button>
+    </section>
+
+    <section id="vista-ventas" class="oculto">
+      <div class="mes">
+        <button type="button" class="boton" id="mes-anterior" aria-label="Mes anterior">‹</button>
+        <h2 id="mes-nombre"></h2>
+        <button type="button" class="boton" id="mes-siguiente" aria-label="Mes siguiente">›</button>
+      </div>
+      <div class="resumen" id="resumen-ventas"></div>
+      <div id="sin-registrar"></div>
+      <ul class="lista" id="lista-ventas"></ul>
+      <p class="mensaje oculto" id="sin-ventas">No hay ventas registradas en este mes.</p>
+    </section>
+
+    <section id="vista-caja" class="oculto">
+      <div class="saldos" id="saldos"></div>
+      <div class="acciones-caja">
+        <button type="button" class="boton primario" data-movimiento="entrada">+ Entrada</button>
+        <button type="button" class="boton" data-movimiento="salida">− Salida</button>
+        <button type="button" class="boton ancho" id="contar">Contar la caja</button>
+      </div>
+      <h2 class="subtitulo">Movimientos</h2>
+      <ul class="movimientos" id="movimientos"></ul>
+      <p class="mensaje oculto" id="sin-movimientos">Todavía no hay movimientos. Las ventas en efectivo entran solas a la caja; las de SINPE y transferencia, al banco.</p>
+    </section>
   </div>
+
+  <dialog class="editor pequeno" id="dialogo-vender">
+    <form id="form-vender" novalidate>
+      <div class="editor-cabecera"><h2>Registrar venta</h2></div>
+      <div class="editor-cuerpo">
+        <p class="nota" id="vender-pieza"></p>
+        <label class="campo"><span>Precio final <small>· cámbielo si hizo descuento</small></span>
+          <span class="precio-campo"><i class="simbolo">₡</i><input name="precio" inputmode="numeric" required></span>
+        </label>
+        <div class="campo"><span>¿Cómo pagó?</span><div class="categorias" id="metodos"></div></div>
+        <label class="campo"><span>Cliente <small>· opcional</small></span><input name="nombre" maxlength="80"></label>
+        <label class="campo"><span>Teléfono <small>· opcional</small></span><input name="telefono" type="tel" inputmode="tel" placeholder="8888 8888"></label>
+        <label class="campo"><span>Fecha</span><input name="fecha" type="date" required></label>
+        <label class="campo"><span>Nota <small>· opcional</small></span><input name="nota" maxlength="300" placeholder="Ej.: se lo llevó en la feria"></label>
+        <p class="error-form" id="error-vender" role="alert"></p>
+      </div>
+      <div class="editor-pie">
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button class="boton primario">Registrar venta</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="editor pequeno" id="dialogo-movimiento">
+    <form id="form-movimiento" novalidate>
+      <div class="editor-cabecera"><h2 id="titulo-movimiento">Entrada de dinero</h2></div>
+      <div class="editor-cuerpo">
+        <label class="campo"><span>Monto</span>
+          <span class="precio-campo"><i class="simbolo">₡</i><input name="monto" inputmode="numeric" required></span>
+        </label>
+        <div class="campo"><span>¿De dónde?</span>
+          <div class="categorias">
+            <label><input type="radio" name="cuenta" value="caja" checked><span>Caja (efectivo)</span></label>
+            <label><input type="radio" name="cuenta" value="banco"><span>Banco</span></label>
+          </div>
+        </div>
+        <label class="campo"><span>Motivo</span><input name="motivo" maxlength="120" required></label>
+        <div class="sugerencias" id="sugerencias"></div>
+        <p class="error-form" id="error-movimiento" role="alert"></p>
+      </div>
+      <div class="editor-pie">
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button class="boton primario">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="editor pequeno" id="dialogo-contar">
+    <form id="form-contar" novalidate>
+      <div class="editor-cabecera"><h2>Contar la caja</h2></div>
+      <div class="editor-cuerpo">
+        <div class="campo"><span>¿Qué contó?</span>
+          <div class="categorias">
+            <label><input type="radio" name="cuenta" value="caja" checked><span>Caja (efectivo)</span></label>
+            <label><input type="radio" name="cuenta" value="banco"><span>Banco</span></label>
+          </div>
+        </div>
+        <p class="nota" id="contar-esperado"></p>
+        <label class="campo"><span>¿Cuánto hay?</span>
+          <span class="precio-campo"><i class="simbolo">₡</i><input name="contado" inputmode="numeric" required></span>
+        </label>
+        <label class="campo"><span>Nota <small>· opcional</small></span><input name="nota" maxlength="300"></label>
+        <p class="error-form" id="error-contar" role="alert"></p>
+      </div>
+      <div class="editor-pie">
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button class="boton primario">Guardar conteo</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog class="editor" id="dialogo-avisos">
     <div class="editor-cabecera">
