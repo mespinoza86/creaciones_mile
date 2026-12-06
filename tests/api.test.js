@@ -239,6 +239,7 @@ test('avisos: un apartado web llega a la bandeja, al celular y al correo', async
   assert.equal(enviadosCorreo[0].para, 'mile@prueba.com');
   assert.equal(enviadosCorreo[0].asunto, 'Nuevo apartado: Collar coral');
   assert.ok(enviadosCorreo[0].texto.includes(`${base}/admin?ver=${p.id}`));
+  assert.match(enviadosCorreo[0].html, /<html lang="es">/, 'el correo va marcado como español');
 
   bandeja = (await api('/api/admin/notificaciones')).data;
   assert.equal(bandeja.noLeidas, 1);

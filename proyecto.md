@@ -11,18 +11,18 @@
 |---|---|
 | Fase 1: catálogo público y panel para subir piezas | **Hecha y publicada** |
 | Fase 2: apartados desde la tienda con vencimiento automático | **Hecha y publicada** |
-| Avisos de apartados: bandeja en el panel, push al celular y correo | **Publicado** (commit `c000459`). El push requiere las claves VAPID en Render. El correo se cambió a **Brevo** (2026-12-06, sin subir todavía) y requiere `BREVO_API_KEY` y `CORREO_REMITENTE` |
+| Avisos de apartados: bandeja en el panel, push al celular y correo | **Publicado.** Correo por Brevo **probado en producción el 2026-12-06**. Falta confirmar el push en un celular real |
 | Fase 3: ventas y caja chica | Pendiente (diseño en la sección 12) |
 | Fase 4: reportes y ganancia | Pendiente |
 | Sitio en producción | https://creaciones-mile.onrender.com (panel en `/admin`) |
 | Repositorio | https://github.com/mespinoza86/creaciones_mile (rama `main`) |
-| Último commit publicado | `c000459` Avisos de apartados: bandeja en el panel, push al celular y correo |
+| Último commit publicado | `ca0abfa` Correo de avisos por Brevo |
 
 ### Próximos pasos, en orden (al 2026-12-05)
 1. **Usuario:** cargar `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en Render (copiadas de `.env.neon`). Luego, en el celular de la mamá: agregar el panel a la pantalla de inicio, campana → "Activar avisos en este celular" → "Enviar aviso de prueba". **Todavía no se confirmó** que el push llegue a un iPhone o Android real. Si falla, preguntar modelo y versión del celular y si abrió el panel desde el ícono de inicio.
 2. **Usuario:** pendientes operativos de la sección 13 (UptimeRobot, borrar piezas de prueba, cuenta de la mamá, enlace en Facebook).
 3. **Siguiente desarrollo: Fase 3, ventas y caja chica.** El diseño ya está acordado (sección 12). Es lo que el usuario pidió desde el principio.
-4. **Correo de avisos con Brevo.** El código ya está cambiado en local, pero falta subirlo. El usuario ya tiene cuenta de Brevo por la quiniela. Hay que verificar un remitente para la tienda, crear la API key y cargar `BREVO_API_KEY` y `CORREO_REMITENTE` en Render.
+4. **Confirmar el push en un celular real** y hacer un apartado de prueba completo. El correo por Brevo ya funciona.
 5. **Después:** Fase 4 y, opcionalmente, un dominio propio.
 
 ### Documentos de memoria
@@ -458,3 +458,14 @@ Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** p
     - Se recomendó no desactivar el bloqueo.
     - Pendiente: que el usuario autorice las IPs, y después subir el cambio a Brevo y probar.
 29. El usuario señaló que en la quiniela nunca tuvo que autorizar IPs. Probablemente las de Render ya están autorizadas en Brevo, y la prueba desde la PC solo mostró que falta la IP de la casa. Se decidió probar desde Render. El cambio a Brevo está **preparado, pero sin commit**: el push fue bloqueado por permisos y espera que el usuario diga "súbelo". Después: "Enviar aviso de prueba" en la campana.
+30. Commit `ca0abfa` (correo por Brevo) hecho **en local, sin push**. Falta el push para probar desde Render.
+31. El usuario dijo "ya lo hice", pero `origin/main` seguía en `c000459` (el local va 1 commit adelante con `ca0abfa`). Se le pidió hacer el push o autorizarlo. Se le dio el plan de prueba: "Enviar aviso de prueba" en la campana y, si falla, buscar en los Logs de Render la línea "Aviso por correo: Brevo respondió…".
+32. El usuario pidió el push: `ca0abfa` subido a `main` (Render lo publica solo).
+33. El usuario cargó las variables en Render. Se le dio el plan de prueba: "Enviar aviso de prueba" (correo), activar el push en el celular y un apartado real desde otro teléfono. Pendiente: su resultado.
+34. **El correo por Brevo funciona en producción.** "Enviar aviso de prueba" llegó a la bandeja de entrada (no a spam).
+    - Render ya estaba autorizado en Brevo, así que no hubo que agregar IPs.
+    - El remitente se ve como `creacionesmilecr@11898995.brevosend.com`: Brevo reescribe así los remitentes Gmail, y es normal.
+    - Brevo agrega "Darse de baja": si alguien lo toca, esa dirección queda en *Blocked contacts* de Brevo.
+    - Gmail detectó el correo como inglés. Se ofreció agregar `lang="es"` al HTML; pendiente de respuesta.
+    - El botón se tocó desde la cuenta "Milena".
+35. Se agregó `lang="es"` (documento HTML completo) al correo de avisos, más una aserción en `tests/api.test.js`. Pruebas en verde. **Sin commit ni push**: espera la confirmación del usuario.

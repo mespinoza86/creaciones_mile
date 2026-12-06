@@ -75,11 +75,13 @@ function mensajeCorreo({ titulo, cuerpo, enlace }) {
   return {
     asunto: titulo,
     texto: `${cuerpo}\n\nVer en el panel: ${enlace}`,
-    html: `<div style="font-family:system-ui,sans-serif;font-size:16px;color:#3a2a21">
+    // lang="es" para que Gmail no lo tome por inglés y ofrezca traducirlo.
+    html: `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Language" content="es"></head>
+<body><div lang="es" style="font-family:system-ui,sans-serif;font-size:16px;color:#3a2a21">
 <h2 style="font-weight:500">${escapar(titulo)}</h2>
 <p style="white-space:pre-line">${escapar(cuerpo)}</p>
 <p><a href="${escapar(enlace)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#a8643f;color:#fff;text-decoration:none;font-weight:600">Abrir el panel</a></p>
-</div>`
+</div></body></html>`
   };
 }
 
