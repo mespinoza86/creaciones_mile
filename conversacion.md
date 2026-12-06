@@ -1521,3 +1521,65 @@ En **Caja**, tu mamá toca **"Contar la caja"** y escribe cuánto efectivo tiene
 Desde ahora "Vendida ✓" pide registrar la venta: ya no marca la pieza de un toque. Si tu mamá prefería el toque rápido, el formulario se puede simplificar.
 
 ¿Lo subo? Al publicarlo, Render crea solas las tablas nuevas en Neon. No toca las piezas ni los apartados que ya existen.
+
+## Usuario
+
+dale
+
+## Claude
+
+(avance) Subido (`6dfd7f6`). Espero a que Render publique: la señal es que aparezca el archivo nuevo `ventas.js`. Te aviso cuando Render termine y verifique que las tablas nuevas se crearon en Neon.
+
+## Usuario
+
+tengo que hacer algo en neon?
+
+## Claude
+
+No, en Neon no tienes que hacer nada. Cuando Render arranca la versión nueva, el servidor aplica solo la migración `004-ventas-caja.sql`: crea las tablas de ventas, caja y conteos. Así pasó también con los apartados y los avisos.
+
+Tampoco toca lo que ya existe: las 43 piezas, el apartado de "Pulsera nativa" y los avisos quedan igual.
+
+Cuando termine la publicación, yo reviso en Neon que las tablas estén creadas y te aviso. Tu único paso después es en el panel: **Caja → "Contar la caja"**, con el efectivo que tenga tu mamá hoy.
+
+(Aviso de publicación) La Fase 3 ya está publicada y verificada:
+- Render la publicó en menos de 2 minutos.
+- En Neon se aplicó la migración `004-ventas-caja.sql`. Las tablas nuevas están vacías y todo lo anterior sigue igual: 43 piezas y 1 apartado activo.
+- La página ya ofrece los métodos de pago (Efectivo, SINPE y Transferencia), y ventas y caja están protegidas: sin sesión no se ven.
+
+Ya pueden usarla: recarguen el panel. Si el celular muestra la versión vieja, ciérrenlo y ábranlo otra vez. Primer paso: **Caja → "Contar la caja"** con el efectivo de hoy. Después, la próxima vez que vendan algo, **"Vendida ✓"**.
+
+(Aviso de publicación) La Fase 3 ya está publicada y funcionando: Render la publicó en menos de 2 minutos; Neon ya tiene las tablas nuevas de ventas, caja y conteos de caja (vacías), y todo lo anterior sigue igual: las 43 piezas y el apartado de "Pulsera nativa". Ya la pueden usar: recarguen el panel. Primer paso: Caja → "Contar la caja" con el efectivo de hoy. La próxima vez que tu mamá venda algo, que toque "Vendida ✓" y llene el formulario.
+
+## Usuario
+
+y le podemos entrar de una a la fase 4?
+
+## Claude
+
+(avance) Sí, le entramos. Así va a quedar la Fase 4, según lo que acordamos: costo de materiales en cada pieza (opcional, solo lo ve tu mamá) para calcular la ganancia real; una sección Reportes con el año completo (total vendido, ganancia, descuentos, promedio por pieza, gráfico de ventas por mes y tabla por categoría); y descargar a Excel las ventas del año y los movimientos de caja. "Piezas más vendidas" no aplica tal cual, porque cada pieza es única: lo reemplacé por ventas por categoría.
+
+(avance) Servidor y pruebas listos. Las dos fallas que salieron eran de las pruebas, no de la app.
+
+(avance) En el navegador encontré un detalle en el gráfico: los meses sin ventas mostraban una barrita. La causa era que la clase `barra` ya se usaba en el encabezado del panel. La renombré, y también arreglé que el rótulo del mes más alto ensanchaba su columna.
+
+La **Fase 4 está lista y probada en tu compu**, pero todavía no la subí.
+
+### Qué tiene
+**Costo de materiales:** en **Editar** de cada pieza hay un campo nuevo, "Costo de materiales · opcional, solo lo ve usted". Nunca aparece en la tienda. Con eso se calcula la ganancia real: precio de venta − materiales.
+
+**Reportes** (un cuarto botón, junto a Piezas, Ventas y Caja), por año, con ‹ › para cambiar:
+- **Cuatro números:** lo vendido (y cuántas piezas), la **ganancia**, el **promedio por pieza** y los **descuentos dados**.
+- Si algunas ventas no tienen costo anotado, un aviso dice cuántas y que no entran en la ganancia.
+- **Gráfico de ventas por mes:** al tocar una barra dice, por ejemplo, "Mayo: ₡18 000 · 1 pieza · ganancia ₡11 000".
+- **Por categoría:** collares, pulseras, aretes y juegos, con piezas, vendido y ganancia de cada una. Así se ve qué se vende más.
+- **Mes por mes,** en tabla.
+- **Descargar para Excel:** "Ventas del año" y "Movimientos de caja". Se abren directo en Excel con tildes y columnas bien.
+
+### Lo que comprobé
+- Todas las pruebas pasan: 12 de validación y 6 del servidor. Una es nueva y revisa el costo, la ganancia, los totales por mes y categoría, que el costo nunca salga en la tienda y los archivos de Excel. También revisa que el nombre de un cliente no se pueda ejecutar como fórmula en Excel.
+- En el navegador, a 390 y 360 px, con ventas de ejemplo en varios meses, sin errores.
+
+Para que la ganancia sea útil, tu mamá tiene que anotar el costo de materiales de cada pieza en **Editar**. Puede hacerlo poco a poco; las ventas sin costo solo quedan fuera de la ganancia.
+
+¿Lo subo?

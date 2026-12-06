@@ -1,12 +1,13 @@
 import { $, el, foto, dinero, codigo, api, aviso, enlacePieza } from './comun.js';
 import { iniciarAvisos, detenerAvisos, refrescarAvisos } from './avisos.js';
 import { iniciarVentas, abrirVender, mostrarVentas, mostrarCaja } from './ventas.js';
+import { iniciarReportes, mostrarReportes } from './reportes.js';
 
 let csrf = null;
 let config = { categorias: [], moneda: 'CRC' };
 let piezas = [];
 let pestana = 'disponible';
-const TITULOS = { piezas: 'Mis piezas', ventas: 'Ventas', caja: 'Caja' };
+const TITULOS = { piezas: 'Mis piezas', ventas: 'Ventas', caja: 'Caja', reportes: 'Reportes' };
 
 const PESTANAS = [
   { id: 'disponible', nombre: 'Disponibles' },
@@ -72,6 +73,7 @@ async function mostrarPanel() {
   await cargar();
   iniciarAvisos({ pedir, alAbrirPieza: irAPieza, alLlegarNuevos: cargar });
   iniciarVentas({ pedir, config, alVender: vendida, alCambiarPieza: reemplazar });
+  iniciarReportes({ pedir, config });
   // Al tocar una notificación con el panel cerrado, se abre /admin?ver=ID.
   const ver = Number(new URLSearchParams(location.search).get('ver'));
   if (ver) { history.replaceState(null, '', '/admin'); irAPieza(ver, { recargar: false }); }
@@ -94,9 +96,10 @@ async function irAPieza(id, { recargar = true } = {}) {
 function mostrarSeccion(nueva) {
   $('#titulo-seccion').textContent = TITULOS[nueva];
   document.querySelectorAll('[data-seccion]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.seccion === nueva)));
-  for (const id of ['piezas', 'ventas', 'caja']) $('#vista-' + id).classList.toggle('oculto', id !== nueva);
+  for (const id of Object.keys(TITULOS)) $('#vista-' + id).classList.toggle('oculto', id !== nueva);
   if (nueva === 'ventas') mostrarVentas();
   if (nueva === 'caja') mostrarCaja();
+  if (nueva === 'reportes') mostrarReportes();
 }
 const seccionActual = () => document.querySelector('[data-seccion][aria-pressed="true"]')?.dataset.seccion ?? 'piezas';
 document.querySelectorAll('[data-seccion]').forEach(b => b.addEventListener('click', () => { mostrarSeccion(b.dataset.seccion); scrollTo(0, 0); }));
@@ -227,6 +230,7 @@ document.addEventListener('visibilitychange', () => {
   cargar();
   if (seccionActual() === 'ventas') mostrarVentas();
   if (seccionActual() === 'caja') mostrarCaja();
+  if (seccionActual() === 'reportes') mostrarReportes();
 });
 
 const MENSAJES = { vendida: 'Marcada como vendida', apartada: 'Marcada como apartada', disponible: 'Visible en la tienda', oculta: 'Oculta de la tienda' };
@@ -270,6 +274,7 @@ function abrirEditor(p = null) {
   $('#ocultar').classList.toggle('oculto', !p || p.estado === 'oculta');
   form.nombre.value = p?.nombre ?? '';
   form.precio.value = p?.precio ?? '';
+  form.costo.value = p?.costo ?? '';
   form.descripcion.value = p?.descripcion ?? '';
   pintarCategorias(p?.categoria);
   fotos = (p?.fotos ?? []).map(f => ({ ...f, clave: f.public_id, estado: 'lista', nueva: false }));
@@ -371,7 +376,7 @@ form.addEventListener('submit', async e => {
   if (fotos.some(f => f.estado === 'fallo')) { error.textContent = 'Quite las fotos con error antes de guardar.'; return; }
 
   const datos = {
-    nombre: form.nombre.value, precio: form.precio.value, categoria: form.categoria.value, descripcion: form.descripcion.value,
+    nombre: form.nombre.value, precio: form.precio.value, costo: form.costo.value, categoria: form.categoria.value, descripcion: form.descripcion.value,
     fotos: listas.map(({ url, public_id }) => ({ url, public_id }))
   };
   const boton = $('#guardar');

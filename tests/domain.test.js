@@ -15,7 +15,10 @@ test('precio acepta formatos comunes y rechaza inválidos', () => {
 
 test('pieza válida queda normalizada', () => {
   const p = piezaInput({ ...base, nombre: '  Collar turquesa ', descripcion: '   ' }, valida);
-  assert.deepEqual(p, { nombre: 'Collar turquesa', descripcion: '', precio: 15000, categoria: 'collar', fotos: base.fotos });
+  assert.deepEqual(p, { nombre: 'Collar turquesa', descripcion: '', precio: 15000, costo: null, categoria: 'collar', fotos: base.fotos });
+  assert.equal(piezaInput({ ...base, costo: '3.500' }, valida).costo, 3500);
+  assert.equal(piezaInput({ ...base, costo: '0' }, valida).costo, 0);
+  assert.throws(() => piezaInput({ ...base, costo: 'mucho' }, valida), /Costo/);
 });
 
 test('pieza exige categoría conocida, fotos y nombre', () => {

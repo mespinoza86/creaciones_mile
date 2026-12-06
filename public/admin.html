@@ -39,6 +39,7 @@
       <button type="button" data-seccion="piezas" aria-pressed="true">Piezas</button>
       <button type="button" data-seccion="ventas" aria-pressed="false">Ventas</button>
       <button type="button" data-seccion="caja" aria-pressed="false">Caja</button>
+      <button type="button" data-seccion="reportes" aria-pressed="false">Reportes</button>
     </nav>
 
     <section id="vista-piezas">
@@ -70,6 +71,28 @@
       <h2 class="subtitulo">Movimientos</h2>
       <ul class="movimientos" id="movimientos"></ul>
       <p class="mensaje oculto" id="sin-movimientos">Todavía no hay movimientos. Las ventas en efectivo entran solas a la caja; las de SINPE y transferencia, al banco.</p>
+    </section>
+
+    <section id="vista-reportes" class="oculto">
+      <div class="mes">
+        <button type="button" class="boton" id="anio-anterior" aria-label="Año anterior">‹</button>
+        <h2 id="anio-nombre"></h2>
+        <button type="button" class="boton" id="anio-siguiente" aria-label="Año siguiente">›</button>
+      </div>
+      <div class="tarjetas" id="tarjetas-reporte"></div>
+      <p class="nota oculto" id="falta-costo"></p>
+      <h2 class="subtitulo">Ventas por mes</h2>
+      <div class="grafico" id="grafico-meses"></div>
+      <p class="detalle-grafico" id="detalle-mes" aria-live="polite"></p>
+      <h2 class="subtitulo">Por categoría</h2>
+      <table class="tabla" id="tabla-categorias"></table>
+      <h2 class="subtitulo">Mes por mes</h2>
+      <table class="tabla" id="tabla-meses"></table>
+      <h2 class="subtitulo">Descargar para Excel</h2>
+      <div class="descargas">
+        <a class="boton" id="bajar-ventas" download>Ventas del año</a>
+        <a class="boton" id="bajar-movimientos" download>Movimientos de caja</a>
+      </div>
     </section>
   </div>
 
@@ -196,6 +219,9 @@
         <label class="campo"><span>Nombre</span><input name="nombre" maxlength="120" placeholder="Ej.: Collar turquesa con flor azul" required></label>
         <label class="campo"><span>Precio</span>
           <span class="precio-campo"><i id="simbolo">₡</i><input name="precio" inputmode="numeric" placeholder="15000" required></span>
+        </label>
+        <label class="campo"><span>Costo de materiales <small>· opcional, solo lo ve usted</small></span>
+          <span class="precio-campo"><i class="simbolo">₡</i><input name="costo" inputmode="numeric" placeholder="Para calcular la ganancia"></span>
         </label>
         <div class="campo"><span>Categoría</span><div class="categorias" id="categorias"></div></div>
         <label class="campo"><span>Descripción <small>· opcional</small></span><textarea name="descripcion" maxlength="2000" placeholder="Materiales, medidas, colores…"></textarea></label>

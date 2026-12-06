@@ -12,16 +12,16 @@
 | Fase 1: catálogo público y panel para subir piezas | **Hecha y publicada** |
 | Fase 2: apartados desde la tienda con vencimiento automático | **Hecha y publicada** |
 | Avisos de apartados: bandeja en el panel, push al celular y correo | **Publicado.** Correo por Brevo **probado en producción el 2026-12-06**. Falta confirmar el push en un celular real |
-| Fase 3: ventas y caja chica | **Hecha y probada en local** (2026-12-06), sin commit ni push todavía |
-| Fase 4: reportes y ganancia | Pendiente |
+| Fase 3: ventas y caja chica | **Hecha y publicada** (2026-12-06, commit `6dfd7f6`) |
+| Fase 4: reportes y ganancia | **Hecha y probada en local** (2026-12-06), sin commit ni push todavía |
 | Sitio en producción | https://creaciones-mile.onrender.com (panel en `/admin`) |
 | Repositorio | https://github.com/mespinoza86/creaciones_mile (rama `main`) |
-| Último commit publicado | `75b8635` Correo de avisos marcado como español |
+| Último commit publicado | `6dfd7f6` Fase 3: ventas y caja chica |
 
 ### Próximos pasos, en orden (al 2026-12-05)
 1. **Usuario:** cargar `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` en Render (copiadas de `.env.neon`). Luego, en el celular de la mamá: agregar el panel a la pantalla de inicio, campana → "Activar avisos en este celular" → "Enviar aviso de prueba". **Todavía no se confirmó** que el push llegue a un iPhone o Android real. Si falla, preguntar modelo y versión del celular y si abrió el panel desde el ícono de inicio.
 2. **Usuario:** pendientes operativos de la sección 13 (UptimeRobot, borrar piezas de prueba, cuenta de la mamá, enlace en Facebook).
-3. **Fase 3 (ventas y caja): hecha en local el 2026-12-06.** Falta que el usuario pida subirla y que la mamá la pruebe. Primer paso en producción: Caja → "Contar la caja" con el efectivo que tenga.
+3. **Fase 3 publicada; Fase 4 hecha en local** (2026-12-06). Falta que el usuario pida subir la Fase 4 y que la mamá use ventas, caja y reportes: empezar con Caja → "Contar la caja", y anotar el costo de materiales en "Editar". Después, recoger sus comentarios. Opcionales: dominio, Instagram y respaldos.
 4. **Confirmar el push en un celular real** y hacer un apartado de prueba completo. El correo por Brevo ya funciona.
 5. **Después:** Fase 4 y, opcionalmente, un dominio propio.
 
@@ -122,17 +122,20 @@ creaciones_mile/
 │  ├─ domain.js       Validaciones: texto, email, precio, teléfono, horas, piezaInput, apartadoInput
 │  ├─ images.js       Cloudinary (subida/borrado firmados) o carpeta local en desarrollo
 │  ├─ apartados.js    Lógica de apartados: apartar, liberar vencidos (con aviso), sincronizar con estado
+│  ├─ reportes.js     Fase 4: reporte anual (por mes, categoría y método), ganancia y CSV para Excel
 │  ├─ ventas.js       Fase 3: vender, anular, reactivar, historial del mes, saldos y conteo de caja
 │  └─ avisos.js       Texto de los avisos, envío por push (web-push) y por correo (Brevo, o Resend si hay dominio), sin lanzar errores
 ├─ db/
 │  ├─ 001-inicial.sql     usuarios, sesiones, piezas, fotos
 │  ├─ 002-apartados.sql   apartados (+ migra piezas que ya estaban "apartada")
 │  ├─ 003-notificaciones.sql   notificaciones y suscripciones_push
-│  └─ 004-ventas-caja.sql      ventas, arqueos y movimientos_caja
+│  ├─ 004-ventas-caja.sql      ventas, arqueos y movimientos_caja
+│  └─ 005-costos-reportes.sql  costo en piezas; costo y categoría en ventas
 ├─ public/
 │  ├─ index.html, catalogo.js   Tienda pública
 │  ├─ admin.html, admin.js      Panel de administración
 │  ├─ avisos.js                 Campana, bandeja, activar push en el celular, aviso de prueba
+│  ├─ reportes.js               Fase 4: sección Reportes (tarjetas, gráfico por mes, tablas, descargas)
 │  ├─ ventas.js                 Fase 3: formulario de venta, sección Ventas (por mes) y sección Caja
 │  ├─ sw.js                     Service worker (alcance /admin): muestra los push y abre la pieza al tocarlos
 │  ├─ admin.webmanifest         Para instalar el panel en la pantalla de inicio (necesario para push en iPhone)
@@ -358,7 +361,7 @@ Diseño acordado con el usuario:
 - **Historial de ventas** con filtro por fechas.
 - Ojo con las piezas que ya están `vendida` antes de la Fase 3: no tendrán registro de venta. Conviene que la migración no invente ventas y que el historial empiece desde la fecha de la migración, o que la mamá pueda completar el precio de esas piezas después.
 
-### Fase 4: reportes y ganancia (pendiente)
+### Fase 4: reportes y ganancia (hecha el 2026-12-06; ver sección 16)
 Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** por pieza (campo nuevo en `piezas`) para la ganancia real, y exportar a Excel o CSV.
 
 ---
@@ -528,3 +531,36 @@ Ventas por mes y por categoría, piezas más vendidas, **costo de materiales** p
   - botones "+ Entrada", "− Salida" (con sugerencias de motivo) y "Contar la caja";
   - los últimos 60 movimientos (los manuales se anulan con ✕);
   - si no hay movimientos, una nota explica que se empieza contando la caja.
+41. El usuario pidió subir la Fase 3: commit `6dfd7f6` subido. Preguntó si debía hacer algo en Neon; se le explicó que no, porque la migración 004 se aplica sola al arrancar.
+42. Fase 3 verificada en producción: se publicó en unos 100 s, se aplicó la migración 004 en Neon (tablas vacías; 43 piezas y 1 apartado activo intactos), `/api/config` trae `metodosPago` y `/api/admin/caja` responde 401 sin sesión.
+43. El usuario pidió seguir con la Fase 4 (detalle en la sección 16). Se hizo en local con:
+    - la migración `005`, `server/reportes.js` y `public/reportes.js`;
+    - el costo en el editor y la sección "Reportes" (cuarto botón);
+    - archivos CSV para Excel;
+    - una prueba nueva de integración (6 en total) y una de validación ampliada.
+
+    En el navegador, a 390 y 360 px, aparecieron dos problemas visuales y se corrigieron:
+    - Los meses sin ventas mostraban una barrita de 28 px: la clase `.barra` chocaba con el encabezado del panel. Se renombró a `.pilar`.
+    - El rótulo del mes más alto ensanchaba su columna. Ahora flota encima de la barra.
+
+    **Sin commit ni push.**
+
+---
+
+## 16. Fase 4: reportes (2026-12-06)
+
+### Decisiones
+- **"Piezas más vendidas" no aplica** porque cada pieza es única. Se reemplazó por **ventas por categoría**, que responde lo mismo: qué se vende más.
+- **Costo de materiales** (`piezas.costo`): opcional, se anota en "Editar" y nunca se muestra en la tienda (`publica()` elige los campos uno por uno). La venta guarda `costo` y `categoria` del momento de vender. Si el costo se anota después, el reporte usa `COALESCE(ventas.costo, piezas.costo)`.
+- **Ganancia** = precio final − costo, solo en las ventas con costo. La tarjeta dice "en N piezas" y una nota cuenta cuántas ventas no tienen costo.
+- **Año calendario en la hora de Costa Rica.** La navegación entre años va del primer año con ventas al año actual.
+- **Gráfico** (siguiendo la guía de visualización): columnas de un solo color (`--acento`, validado contra el fondo), de 24 px como máximo, con la punta redondeada de 4 px. Tiene guías en 0, la mitad y un tope redondo; solo se rotula el mes más alto; al tocar una barra se ve el detalle, y la tabla "Mes por mes" repite los datos. No lleva leyenda porque es una sola serie.
+- **CSV:** separado por punto y coma, con BOM UTF-8 y fin de línea CRLF, para que Excel en español lo abra bien. Las celdas que empiezan con `= + - @` llevan un apóstrofo para evitar fórmulas.
+
+### API (requiere sesión)
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/admin/reportes?anio=AAAA` | `{anio, cantidad, total, ganancia, conCosto, descuentos, promedio, porMes[12], porCategoria[], porMetodo, anios[]}` |
+| `GET /api/admin/reportes/ventas.csv?anio=AAAA` | Columnas: Fecha, Código, Pieza, Categoría, Precio de lista, Precio final, Descuento, Costo, Ganancia, Método, Cliente, Teléfono y Nota |
+| `GET /api/admin/reportes/movimientos.csv?anio=AAAA` | Columnas: Fecha, Cuenta, Tipo, Monto (las salidas en negativo) y Motivo |
+| `POST/PUT /api/admin/piezas` | Aceptan `costo` (opcional; vacío = sin anotar) |

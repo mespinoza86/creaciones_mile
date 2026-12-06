@@ -21,7 +21,7 @@ Producción: https://creaciones-mile.onrender.com (panel en `/admin`). Repositor
 
 ## Reglas del proyecto
 - `.env` = base **local**; `.env.neon` = **producción** (Neon, Cloudinary y claves VAPID). Nunca poner Neon en `.env`.
-- Los cambios de esquema van en **migraciones nuevas numeradas** en `db/` (la última es `004`). No se editan las ya aplicadas. Se aplican solas al desplegar.
+- Los cambios de esquema van en **migraciones nuevas numeradas** en `db/` (la última es `005`). No se editan las ya aplicadas. Se aplican solas al desplegar.
 - Correr `npm test` y `npm run test:integration` antes de subir.
 - Antes de cada commit, buscar secretos: `git grep --cached -nE "neon\.tech|cloudinary://[0-9]|npg_"`. Solo deben aparecer las líneas que documentan esta misma búsqueda y las URLs de ejemplo de `conversacion.md` (`ep-xxxx…neon.tech`, `cloudinary://123456789012345:…`), que son texto de relleno.
 - Agregar los archivos al commit por nombre, no con `git add -A`, para no subir `.env*` ni archivos sueltos por error.
@@ -30,5 +30,6 @@ Producción: https://creaciones-mile.onrender.com (panel en `/admin`). Repositor
 - **No cambiar las claves VAPID**: si cambian, cada celular tiene que volver a activar los avisos. `npm run push:claves` no las reemplaza si ya existen.
 - El correo va por la API HTTPS de **Brevo**, como en el otro proyecto del usuario, la quiniela (`../quiniela/14_Agosto_2026/quinieladeportivaglobal`). Brevo verifica un remitente sin dominio. Resend solo sirve con dominio propio. Render gratis bloquea SMTP: no proponer Gmail ni nodemailer en Render.
 - Antes de elegir un servicio externo, revisar cómo lo resolvió el usuario en sus otros proyectos de `../`.
+- En CSS, revisar que una clase nueva no choque con una existente (por ejemplo, `.barra` es el encabezado del panel; en el gráfico se usa `.pilar`).
 - La interfaz es en español y pensada para que la mamá la use desde el celular: pocos botones, grandes y claros. Revisar en 360 px de ancho.
 - Para probar en el navegador se usa el Playwright de `../CircuitoDashboard` con `channel: 'msedge'`. Para probar push hace falta `headless: false` (ver sección 9 de `proyecto.md`).

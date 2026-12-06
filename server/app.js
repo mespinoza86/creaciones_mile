@@ -8,6 +8,7 @@ import { transaction } from './db.js';
 import { installAuth } from './auth.js';
 import { horasApartado, liberarVencidos, apartar, sincronizarApartado, apartadosActivos } from './apartados.js';
 import { crearAvisos, notificarApartado } from './avisos.js';
+import { reporteAnual, ventasCsv, movimientosCsv, anio as anioInput } from './reportes.js';
 import { hoy, vender, anularVenta, sincronizarVenta, ventasVigentes, ventasDelMes, resumenCaja, arquear } from './ventas.js';
 import { subirFoto, fotoValida, publicIdValido, borrarFotos, carpetaLocal, almacenamiento } from './images.js';
 
@@ -181,6 +182,19 @@ export function createApp(pool, { avisos = crearAvisos() } = {}) {
     res.json({ pieza: piezaId ? await piezaAdmin(pool, piezaId) : null });
   });
   app.get('/api/admin/caja', async (req, res) => res.json(await resumenCaja(pool)));
+
+  // Reportes (Fase 4)
+  app.get('/api/admin/reportes', async (req, res) => {
+    res.json(await reporteAnual(pool, anioInput(req.query.anio, Number(hoy().slice(0, 4)))));
+  });
+  // Archivos para Excel: separados por punto y coma y con BOM, como los abre Excel en español.
+  for (const [nombre, generar] of [['ventas', ventasCsv], ['movimientos', movimientosCsv]]) {
+    app.get(`/api/admin/reportes/${nombre}.csv`, async (req, res) => {
+      const anio = anioInput(req.query.anio, Number(hoy().slice(0, 4)));
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${nombre}-${anio}.csv"`, 'Cache-Control': 'no-store' });
+      res.send(await generar(pool, anio));
+    });
+  }
   app.post('/api/admin/caja/movimientos', async (req, res) => {
     const m = movimientoInput(req.body);
     const { rows } = await pool.query('INSERT INTO movimientos_caja(tipo,cuenta,monto,motivo) VALUES($1,$2,$3,$4) RETURNING *', [m.tipo, m.cuenta, m.monto, m.motivo]);
@@ -217,7 +231,7 @@ export function createApp(pool, { avisos = crearAvisos() } = {}) {
   app.post('/api/admin/piezas', async (req, res) => {
     const data = piezaInput(req.body, fotoValida);
     const id = await transaction(pool, async client => {
-      const { rows } = await client.query('INSERT INTO piezas(nombre,descripcion,precio,categoria) VALUES($1,$2,$3,$4) RETURNING id', [data.nombre, data.descripcion, data.precio, data.categoria]);
+      const { rows } = await client.query('INSERT INTO piezas(nombre,descripcion,precio,categoria,costo) VALUES($1,$2,$3,$4,$5) RETURNING id', [data.nombre, data.descripcion, data.precio, data.categoria, data.costo]);
       await guardarFotos(client, rows[0].id, data.fotos);
       return rows[0].id;
     });
@@ -228,7 +242,7 @@ export function createApp(pool, { avisos = crearAvisos() } = {}) {
     const id = idDe(req.params.id);
     const data = piezaInput(req.body, fotoValida);
     const quitadas = await transaction(pool, async client => {
-      const r = await client.query('UPDATE piezas SET nombre=$2,descripcion=$3,precio=$4,categoria=$5,actualizada_en=now() WHERE id=$1', [id, data.nombre, data.descripcion, data.precio, data.categoria]);
+      const r = await client.query('UPDATE piezas SET nombre=$2,descripcion=$3,precio=$4,categoria=$5,costo=$6,actualizada_en=now() WHERE id=$1', [id, data.nombre, data.descripcion, data.precio, data.categoria, data.costo]);
       if (!r.rowCount) throw new AppError('Pieza no encontrada.', 404);
       const antes = (await client.query('SELECT public_id FROM fotos WHERE pieza_id=$1', [id])).rows.map(x => x.public_id);
       await guardarFotos(client, id, data.fotos);

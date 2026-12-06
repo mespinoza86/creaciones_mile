@@ -147,6 +147,8 @@ export function piezaInput(body, fotoValida) {
     nombre: texto(body.nombre, 'Nombre', { max: 120 }),
     descripcion: texto(body.descripcion, 'Descripción', { optional: true, max: 2000 }),
     precio: precio(body.precio),
+    // Costo de materiales: opcional, solo para la administradora. Vacío = sin anotar.
+    costo: body.costo === undefined || body.costo === null || String(body.costo).trim() === '' ? null : monto(body.costo, 'Costo de materiales', { cero: true }),
     categoria,
     fotos: limpias
   };

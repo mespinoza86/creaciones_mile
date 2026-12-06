@@ -372,6 +372,57 @@ test('ventas y caja: vender, deshacer, historial, entradas, salidas y conteo', a
   assert.equal((await publicoApi('/api/admin/caja')).status, 401);
 });
 
+test('reportes: costo de materiales, ganancia, por mes, por categoría y Excel', async () => {
+  await ingresar();
+  const f = (await api('/api/admin/fotos', { method: 'POST', body: JPG, headers: { 'content-type': 'image/jpeg' } })).data;
+  const crear = (nombre, categoria, precio, costo) => api('/api/admin/piezas', { method: 'POST', json: { nombre, categoria, precio, costo, fotos: [{ ...f }] } });
+
+  // El costo es opcional, se valida y nunca sale en la tienda
+  assert.equal((await crear('X', 'collar', 1000, '-5')).status, 400);
+  const c1 = (await crear('Collar reporte', 'collar', 12000, '4.000')).data;
+  assert.equal(c1.costo, 4000);
+  const f2 = (await api('/api/admin/fotos', { method: 'POST', body: JPG, headers: { 'content-type': 'image/jpeg' } })).data;
+  const p2 = (await api('/api/admin/piezas', { method: 'POST', json: { nombre: 'Pulsera reporte', categoria: 'pulsera', precio: 5000, fotos: [f2] } })).data;
+  assert.equal(p2.costo, null);
+  assert.equal(JSON.stringify((await publicoApi(`/api/piezas/${c1.id}`)).data).includes('4000'), false);
+  assert.ok(!('costo' in (await publicoApi('/api/piezas')).data[0]));
+
+  const antes = (await api('/api/admin/reportes?anio=2025')).data;
+  await api(`/api/admin/piezas/${c1.id}/vender`, { method: 'POST', json: { precio: 10000, metodo: 'efectivo', fecha: '2025-03-10', nombre: '=HYPERLINK("x")' } });
+  await api(`/api/admin/piezas/${p2.id}/vender`, { method: 'POST', json: { precio: 5000, metodo: 'sinpe', fecha: '2025-03-20' } });
+
+  const r = (await api('/api/admin/reportes?anio=2025')).data;
+  assert.equal(r.anio, 2025);
+  assert.equal(r.cantidad - antes.cantidad, 2);
+  assert.equal(r.total - antes.total, 15000);
+  assert.equal(r.ganancia - antes.ganancia, 6000, 'solo cuenta la venta con costo: 10000 − 4000');
+  assert.equal(r.conCosto - antes.conCosto, 1);
+  assert.equal(r.descuentos - antes.descuentos, 2000);
+  assert.equal(r.porMes[2].total - antes.porMes[2].total, 15000, 'marzo');
+  assert.equal(r.porMes.length, 12);
+  assert.ok(r.porCategoria.some(c => c.categoria === 'collar' && c.nombre === 'Collares'));
+  assert.ok(r.anios.includes(2025));
+
+  // Si se anota el costo después de vender, el reporte lo usa
+  await api(`/api/admin/piezas/${p2.id}`, { method: 'PUT', json: { nombre: 'Pulsera reporte', categoria: 'pulsera', precio: 5000, costo: 1500, fotos: [f2] } });
+  assert.equal((await api('/api/admin/reportes?anio=2025')).data.ganancia - antes.ganancia, 6000 + 3500);
+
+  // Excel (CSV con punto y coma y BOM), sin fórmulas peligrosas
+  const res = await fetch(`${base}/api/admin/reportes/ventas.csv?anio=2025`, { headers: { cookie } });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-disposition'), /ventas-2025\.csv/);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  assert.deepEqual([...bytes.subarray(0, 3)], [0xEF, 0xBB, 0xBF], 'BOM para que Excel lea las tildes');
+  const texto = bytes.toString('utf8');
+  assert.ok(texto.includes('Fecha;Código;Pieza;Categoría'));
+  assert.ok(texto.includes('2025-03-10;') && texto.includes(';Collares;12000;10000;2000;4000;6000;Efectivo;'));
+  assert.ok(texto.includes(`"'=HYPERLINK(""x"")"`), 'la fórmula queda como texto');
+  const mov = await (await fetch(`${base}/api/admin/reportes/movimientos.csv?anio=2025`, { headers: { cookie } })).text();
+  assert.ok(mov.includes('Caja (efectivo);Entrada;10000;Venta'));
+  assert.equal((await api('/api/admin/reportes?anio=19')).status, 400);
+  assert.equal((await fetch(`${base}/api/admin/reportes/ventas.csv`)).status, 401);
+});
+
 test('salud responde sin base de datos y config expone categorías', async () => {
   assert.deepEqual((await api('/api/salud')).data, { ok: true });
   const config = (await api('/api/config')).data;

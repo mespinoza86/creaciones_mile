@@ -97,3 +97,10 @@ Cuando un cliente aparta desde la tienda, la administradora se entera por tres v
 - **Historial por mes**, con el total y el desglose por método.
 - Las piezas marcadas como vendidas antes de la Fase 3 aparecen como "vendidas sin registrar": se puede completar su venta.
 - Una pieza ya no se puede pasar a "vendida" sin registrar la venta, salvo para deshacer una venta recién anulada.
+
+## Reportes (Fase 4)
+
+- **Costo de materiales:** campo opcional en "Editar" de cada pieza. Nunca se muestra en la tienda. La venta guarda el costo y la categoría del momento en que se vendió; si el costo se anota después, el reporte usa el de la pieza.
+- **Ganancia** = precio final − costo de materiales, solo en las ventas con costo anotado. El reporte dice cuántas ventas quedan fuera.
+- **Sección Reportes**, por año: vendido, ganancia, promedio por pieza, descuentos dados, un gráfico de ventas por mes (tocando una barra se ve el detalle), una tabla por categoría y una tabla mes por mes.
+- **Descargar para Excel:** `ventas-AAAA.csv` y `movimientos-AAAA.csv`, separados por punto y coma y con BOM, para que Excel en español los abra con tildes y columnas bien. Las celdas que empiezan con `=`, `+`, `-` o `@` llevan un apóstrofo para que no se ejecuten como fórmulas.

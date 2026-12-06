@@ -17,7 +17,7 @@ export function hoy() {
 }
 
 export async function vender(client, piezaId, datos) {
-  const p = (await client.query('SELECT id,nombre,precio,estado FROM piezas WHERE id=$1 FOR UPDATE', [piezaId])).rows[0];
+  const p = (await client.query('SELECT id,nombre,precio,estado,categoria,costo FROM piezas WHERE id=$1 FOR UPDATE', [piezaId])).rows[0];
   if (!p) throw new AppError('Pieza no encontrada.', 404);
   if ((await client.query('SELECT 1 FROM ventas WHERE pieza_id=$1 AND anulada_en IS NULL', [piezaId])).rowCount) {
     throw new AppError('Esta pieza ya tiene una venta registrada.', 409);
@@ -25,11 +25,11 @@ export async function vender(client, piezaId, datos) {
   const apartado = (await client.query("SELECT id,nombre,telefono FROM apartados WHERE pieza_id=$1 AND estado='activo'", [piezaId])).rows[0];
   // Un día pasado se guarda al mediodía de ese día en Costa Rica; hoy se guarda con la hora real.
   const venta = (await client.query(`
-    INSERT INTO ventas(pieza_id,pieza_nombre,apartado_id,precio_lista,precio_final,metodo_pago,cliente_nombre,cliente_telefono,nota,fecha)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $10::date IS NULL THEN now() ELSE ($10::date + time '12:00') AT TIME ZONE $11 END)
+    INSERT INTO ventas(pieza_id,pieza_nombre,apartado_id,precio_lista,precio_final,metodo_pago,cliente_nombre,cliente_telefono,nota,fecha,categoria,costo)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $10::date IS NULL THEN now() ELSE ($10::date + time '12:00') AT TIME ZONE $11 END, $12, $13)
     RETURNING *`,
   [p.id, p.nombre, apartado?.id ?? null, p.precio, datos.precio, datos.metodo,
-    datos.nombre || apartado?.nombre || '', datos.telefono || apartado?.telefono || '', datos.nota, datos.dia, zona()])).rows[0];
+    datos.nombre || apartado?.nombre || '', datos.telefono || apartado?.telefono || '', datos.nota, datos.dia, zona(), p.categoria, p.costo])).rows[0];
   await client.query(`INSERT INTO movimientos_caja(tipo,cuenta,monto,motivo,fecha,venta_id) VALUES('entrada',$1,$2,$3,$4,$5)`,
     [cuentaDe(venta.metodo_pago), venta.precio_final, `Venta ${codigo(p.id)} ${p.nombre}`, venta.fecha, venta.id]);
   await client.query("UPDATE piezas SET estado='vendida', vendida_en=$2, actualizada_en=now() WHERE id=$1", [p.id, venta.fecha]);
